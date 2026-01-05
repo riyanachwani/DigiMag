@@ -2,6 +2,10 @@ import 'dart:convert';
 import 'dart:developer';
 import 'package:http/http.dart' as http;
 
+import 'package:digimag/models/article.dart';
+
+export 'package:digimag/models/article.dart';
+
 class ApiService {
   final String _baseUrl = 'https://content.guardianapis.com';
   final String _apiKey = 'c59a2cb1-3053-4438-8af0-c0346036ad94';
@@ -117,34 +121,5 @@ class ApiService {
     } else {
       throw Exception('❌ Failed to search articles for query: $query');
     }
-  }
-}
-
-class Article {
-  final String id;
-  final String title;
-  final String description;
-  final String url;
-  final String? image;
-  final String publishedDate;
-
-  Article({
-    required this.id,
-    required this.title,
-    required this.description,
-    required this.url,
-    this.image,
-    required this.publishedDate, // ✅ Initialize publishedDate
-  });
-
-  factory Article.fromJson(Map<String, dynamic> json) {
-    return Article(
-      id: json['id'],
-      title: json['fields']['headline'] ?? "No Title",
-      description: json['fields']['trailText'] ?? "No Description",
-      url: json['webUrl'], // ✅ Correct URL usage
-      image: json['fields']['thumbnail'] ?? "", // ✅ Handle null images
-      publishedDate: json['webPublicationDate'] ?? "",
-    );
   }
 }
