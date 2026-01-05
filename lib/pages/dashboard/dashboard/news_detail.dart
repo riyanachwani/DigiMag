@@ -1,3 +1,4 @@
+import 'package:digimag/utils/date_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:digimag/utils/services/api_services.dart';
 import 'package:digimag/utils/services/user_services.dart';
@@ -114,8 +115,7 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
                             fontSize: 14, fontWeight: FontWeight.w500),
                       ),
                       Text(
-                        "${DateTime.parse(widget.article.publishedDate).toLocal()}"
-                            .split(' ')[0],
+                        DateText.short(widget.article.published),
                         style:
                             const TextStyle(fontSize: 14, color: Colors.grey),
                       ),

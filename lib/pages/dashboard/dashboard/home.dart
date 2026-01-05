@@ -3,6 +3,7 @@ import 'dart:developer';
 import 'package:digimag/utils/services/api_services.dart';
 import 'package:digimag/utils/providers/bookmark_provider.dart';
 import 'package:digimag/utils/providers/category_provider.dart'; // Import CategoryProvider
+import 'package:digimag/utils/date_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -176,8 +177,7 @@ class _HomePageState extends State<HomePage> {
                                   Row(
                                     children: [
                                       Text(
-                                        "${DateTime.parse(article.publishedDate).toLocal()}"
-                                            .split(' ')[0],
+                                        DateText.short(article.published),
                                         style: Theme.of(context)
                                             .textTheme
                                             .bodySmall
