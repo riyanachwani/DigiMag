@@ -20,20 +20,15 @@ class _BookmarksPageState extends State<BookmarksPage> {
         Provider.of<BookmarkProvider>(context, listen: false).loadBookmarks());
   }
 
-  Future<void> _removeBookmark(String articleId) async {
-    await Provider.of<BookmarkProvider>(context, listen: false)
-        .removeBookmark(articleId);
-  }
-
-  Article _mapToArticle(Map<String, dynamic> articleData) {
-    return Article(
-      id: articleData['id'] ?? '',
-      title: articleData['title'] ?? '',
-      description: articleData['description'] ?? '',
-      url: articleData['url'] ?? '',
-      image: articleData['image'] ?? '',
-      publishedDate: articleData['publishedDate'] ?? '',
-    );
+  Future<void> _removeBookmark(Article article) async {
+    final provider = Provider.of<BookmarkProvider>(context, listen: false);
+    final saved = await provider.toggleBookmark(article);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(saved == null
+          ? 'Could not remove the bookmark. Please try again.'
+          : 'Removed from bookmarks'),
+    ));
   }
 
   @override
@@ -55,8 +50,7 @@ class _BookmarksPageState extends State<BookmarksPage> {
             padding: const EdgeInsets.all(10),
             itemCount: bookmarks.length,
             itemBuilder: (context, index) {
-              final articleData = bookmarks[index];
-              final article = _mapToArticle(articleData);
+              final article = bookmarks[index];
 
               return GestureDetector(
                 onTap: () {
@@ -126,7 +120,7 @@ class _BookmarksPageState extends State<BookmarksPage> {
                                   Icons.delete,
                                   color: Colors.red,
                                 ),
-                                onPressed: () => _removeBookmark(article.id),
+                                onPressed: () => _removeBookmark(article),
                               ),
                             ),
                           ],

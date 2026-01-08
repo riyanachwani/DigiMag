@@ -1,7 +1,8 @@
 import 'package:digimag/utils/date_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:digimag/utils/services/api_services.dart';
-import 'package:digimag/utils/services/user_services.dart';
+import 'package:digimag/utils/providers/bookmark_provider.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class NewsDetailPage extends StatefulWidget {
@@ -14,66 +15,53 @@ class NewsDetailPage extends StatefulWidget {
 }
 
 class _NewsDetailPageState extends State<NewsDetailPage> {
-  final UserService _userService = UserService();
-  bool _isBookmarked = false; // 🛠 Track if article is bookmarked
-
-  @override
-  void initState() {
-    super.initState();
-    _checkIfBookmarked(); // 🛠 Check bookmark status on page load
-  }
-
-  /// 🛠 **Check if article is already bookmarked**
-  Future<void> _checkIfBookmarked() async {
-    final bookmarks = await _userService.getBookmarks();
-    setState(() {
-      _isBookmarked = bookmarks
-          .any((bookmark) => bookmark['title'] == widget.article.title);
-    });
-  }
-
-  /// 🛠 **Toggle bookmark status**
   Future<void> _toggleBookmark() async {
-    if (_isBookmarked) {
-      // Remove bookmark
-      final bookmarks = await _userService.getBookmarks();
-      final bookmark =
-          bookmarks.firstWhere((b) => b['title'] == widget.article.title);
-      await _userService.removeBookmark(bookmark['id']);
-    } else {
-      // Add bookmark
-      await _userService.addBookmark({
-        'title': widget.article.title,
-        'description': widget.article.description,
-        'image': widget.article.image,
-        'url': widget.article.url,
-        'publishedDate': widget.article.publishedDate,
-      });
+    final saved =
+        await context.read<BookmarkProvider>().toggleBookmark(widget.article);
+    if (!mounted || saved == null) {
+      _showMessage('Could not update your bookmarks. Please try again.');
+      return;
     }
-    _checkIfBookmarked(); // 🛠 Refresh bookmark status
+    _showMessage(saved ? 'Saved to bookmarks' : 'Removed from bookmarks');
   }
 
-  /// 🛠 **Launch article URL**
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// Opens the full story in the browser, and tells the reader if it can't.
   Future<void> _launchURL() async {
-    final Uri url = Uri.parse(widget.article.url);
-    if (await canLaunchUrl(url)) {
-      await launchUrl(url);
-    } else {
-      throw 'Could not launch ${widget.article.url}';
+    final url = Uri.tryParse(widget.article.url);
+    if (url == null || !url.hasScheme) {
+      _showMessage('This story has no link to open.');
+      return;
+    }
+    try {
+      final opened =
+          await launchUrl(url, mode: LaunchMode.externalApplication);
+      if (!opened) _showMessage('Could not open the story.');
+    } catch (_) {
+      _showMessage('Could not open the story.');
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final isBookmarked =
+        context.watch<BookmarkProvider>().isBookmarked(widget.article);
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.article.title),
+        title: Text(widget.article.title,
+            maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
           IconButton(
             onPressed: _toggleBookmark,
+            tooltip: isBookmarked ? 'Remove bookmark' : 'Save bookmark',
             icon: Icon(
-              _isBookmarked ? Icons.bookmark : Icons.bookmark_border,
-              color: _isBookmarked ? Colors.blue : Colors.white,
+              isBookmarked ? Icons.bookmark : Icons.bookmark_border,
             ),
           ),
         ],
@@ -82,12 +70,18 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            widget.article.image != null
+            widget.article.hasImage
                 ? Image.network(
                     widget.article.image!,
                     width: double.infinity,
                     height: 250,
                     fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) => Image.asset(
+                      'assets/images/news.png',
+                      width: double.infinity,
+                      height: 250,
+                      fit: BoxFit.cover,
+                    ),
                   )
                 : Image.asset(
                     'assets/images/news.png',

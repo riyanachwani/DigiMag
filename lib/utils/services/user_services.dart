@@ -1,138 +1,128 @@
 import 'dart:developer';
-import 'package:firebase_auth/firebase_auth.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
-class UserService {
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+import 'package:digimag/models/article.dart';
 
-  // Utility method to get the current user
-  Future<User?> _getCurrentUser() async {
-    User? user = _auth.currentUser;
-    if (user == null) {
-      log('No user logged in');
-    }
+/// A bookmark as stored in Firestore: the article plus its document id.
+class SavedBookmark {
+  final String docId;
+  final Article article;
+
+  const SavedBookmark(this.docId, this.article);
+}
+
+/// Everything the app reads and writes for the signed-in reader.
+/// Providers depend on this interface so tests can use an in-memory fake.
+abstract class UserDataSource {
+  Future<Map<String, String?>> getUserInfo();
+  Future<Set<String>> getFavoriteCategories();
+  Future<void> updateFavoriteCategories(Set<String> favorites);
+  Future<List<SavedBookmark>> getBookmarks();
+  Future<String> addBookmark(Article article);
+  Future<void> removeBookmark(String docId);
+}
+
+/// Thrown when an action needs a signed-in reader and nobody is signed in.
+class NotSignedInException implements Exception {
+  @override
+  String toString() => 'Please sign in again to continue.';
+}
+
+/// Firestore-backed implementation. Data lives in `users/{uid}` with a
+/// `Favorites` array and a `bookmarks` sub-collection.
+class UserService implements UserDataSource {
+  UserService({FirebaseAuth? auth, FirebaseFirestore? firestore})
+      : _authOverride = auth,
+        _firestoreOverride = firestore;
+
+  final FirebaseAuth? _authOverride;
+  final FirebaseFirestore? _firestoreOverride;
+
+  FirebaseAuth get _auth => _authOverride ?? FirebaseAuth.instance;
+  FirebaseFirestore get _firestore =>
+      _firestoreOverride ?? FirebaseFirestore.instance;
+
+  User? get currentUser => _auth.currentUser;
+
+  DocumentReference<Map<String, dynamic>> _userDoc(User user) =>
+      _firestore.collection('users').doc(user.uid);
+
+  User _requireUser() {
+    final user = _auth.currentUser;
+    if (user == null) throw NotSignedInException();
     return user;
   }
 
-  // Get user info
+  /// Creates or updates the reader's profile without touching their
+  /// favourites or bookmarks.
+  Future<void> saveProfile(User user, {String? name}) async {
+    await _userDoc(user).set({
+      if (name != null && name.trim().isNotEmpty) 'Name': name.trim(),
+      'Email': user.email ?? '',
+    }, SetOptions(merge: true));
+  }
+
+  @override
   Future<Map<String, String?>> getUserInfo() async {
-    User? user = await _getCurrentUser();
-    if (user == null) throw Exception('No user logged in');
-
-    DocumentSnapshot userDoc =
-        await _firestore.collection('users').doc(user.uid).get();
-    if (!userDoc.exists) throw Exception('User document does not exist');
-
-    String? name = userDoc['Name'];
-    String? email = user.email;
-
-    return {'Name': name, 'Email': email};
+    final user = _requireUser();
+    final doc = await _userDoc(user).get();
+    final data = doc.data() ?? const <String, dynamic>{};
+    final storedName = data['Name']?.toString();
+    final name = (storedName != null && storedName.isNotEmpty)
+        ? storedName
+        : (user.displayName ?? '');
+    return {'Name': name, 'Email': user.email};
   }
 
-  // Get favorite categories
+  @override
   Future<Set<String>> getFavoriteCategories() async {
-    User? user = await _getCurrentUser();
-    if (user == null) return {}; // Return empty set if no user
-
-    DocumentReference userDocRef = _firestore.collection('users').doc(user.uid);
-    DocumentSnapshot userDoc = await userDocRef.get();
-
-    if (!userDoc.exists) {
-      // Initialize with an empty list if the document doesn't exist
-      await userDocRef.set({'Favorites': []});
-      return {}; // Return empty set if the document was newly created
-    }
-
-    var data = userDoc.data() as Map<String, dynamic>?;
-    List<dynamic>? favorites = data?['Favorites'] as List<dynamic>?;
-
-    return Set<String>.from(favorites ?? []);
+    final user = _auth.currentUser;
+    if (user == null) return {};
+    final doc = await _userDoc(user).get();
+    final favorites = doc.data()?['Favorites'];
+    if (favorites is! List) return {};
+    return favorites.map((f) => f.toString()).toSet();
   }
 
-  // Update favorite categories
+  @override
   Future<void> updateFavoriteCategories(Set<String> favorites) async {
-    User? user = await _getCurrentUser();
-    if (user == null) throw Exception('No user logged in');
-
-    DocumentReference userDocRef = _firestore.collection('users').doc(user.uid);
-    await userDocRef
+    final user = _requireUser();
+    await _userDoc(user)
         .set({'Favorites': favorites.toList()}, SetOptions(merge: true));
   }
 
-  // Add a favorite category
-  Future<void> addFavoriteCategory(String category) async {
-    User? user = await _getCurrentUser();
-    if (user == null) return;
+  CollectionReference<Map<String, dynamic>> _bookmarks(User user) =>
+      _userDoc(user).collection('bookmarks');
 
-    DocumentReference userDocRef = _firestore.collection('users').doc(user.uid);
-    await userDocRef.update({
-      'Favorites': FieldValue.arrayUnion([category]),
+  @override
+  Future<List<SavedBookmark>> getBookmarks() async {
+    final user = _auth.currentUser;
+    if (user == null) return [];
+    final snapshot = await _bookmarks(user).get();
+    final list = snapshot.docs
+        .map((doc) => SavedBookmark(doc.id, Article.fromMap(doc.data())))
+        .toList();
+    log('Loaded ${list.length} bookmarks');
+    return list;
+  }
+
+  /// Saves under the article's own key, so saving twice cannot duplicate it.
+  @override
+  Future<String> addBookmark(Article article) async {
+    final user = _requireUser();
+    final key = article.bookmarkKey;
+    await _bookmarks(user).doc(key).set({
+      ...article.toMap(),
+      'savedAt': FieldValue.serverTimestamp(),
     });
+    return key;
   }
 
-  // Remove a favorite category
-  Future<void> removeFavoriteCategory(String category) async {
-    User? user = await _getCurrentUser();
-    if (user == null) return;
-
-    DocumentReference userDocRef = _firestore.collection('users').doc(user.uid);
-    await userDocRef.update({
-      'Favorites': FieldValue.arrayRemove([category]),
-    });
-  }
-
-Future<bool> checkIfBookmarked(String articleTitle) async {
-  User? user = await _getCurrentUser();
-  if (user != null) {
-    QuerySnapshot snapshot = await _firestore
-        .collection('users')
-        .doc(user.uid)
-        .collection('bookmarks')
-        .where('title', isEqualTo: articleTitle)
-        .get();
-    return snapshot.docs.isNotEmpty;
-  }
-  return false;
-}
-  // Save an article to bookmarks
-  Future<void> addBookmark(Map<String, dynamic> article) async {
-    User? user = await _getCurrentUser();
-    if (user != null) {
-      await _firestore
-          .collection('users')
-          .doc(user.uid)
-          .collection('bookmarks')
-          .add(article);
-    }
-  }
-
-  // Remove an article from bookmarks
-  Future<void> removeBookmark(String articleId) async {
-    User? user = await _getCurrentUser();
-    if (user != null) {
-      await _firestore
-          .collection('users')
-          .doc(user.uid)
-          .collection('bookmarks')
-          .doc(articleId)
-          .delete();
-    }
-  }
-
-  // Get all bookmarked articles
-  Future<List<Map<String, dynamic>>> getBookmarks() async {
-    User? user = await _getCurrentUser();
-    if (user != null) {
-      QuerySnapshot snapshot = await _firestore
-          .collection('users')
-          .doc(user.uid)
-          .collection('bookmarks')
-          .get();
-      return snapshot.docs
-          .map((doc) => {'id': doc.id, ...doc.data() as Map<String, dynamic>})
-          .toList();
-    }
-    return [];
+  @override
+  Future<void> removeBookmark(String docId) async {
+    final user = _requireUser();
+    await _bookmarks(user).doc(docId).delete();
   }
 }

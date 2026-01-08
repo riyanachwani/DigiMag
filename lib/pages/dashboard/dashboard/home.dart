@@ -34,26 +34,11 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-// 🟢 Toggle bookmarks as usual
   Future<void> _toggleBookmark(Article article) async {
-    final bookmarkProvider =
-        Provider.of<BookmarkProvider>(context, listen: false);
-    final isBookmarked =
-        bookmarkProvider.bookmarks.any((b) => b['title'] == article.title);
-
-    if (isBookmarked) {
-      final bookmark = bookmarkProvider.bookmarks
-          .firstWhere((b) => b['title'] == article.title);
-      await bookmarkProvider.removeBookmark(bookmark['id']);
-    } else {
-      await bookmarkProvider.addBookmark({
-        'title': article.title,
-        'description': article.description,
-        'image': article.image,
-        'url': article.url,
-        'publishedDate': article.publishedDate,
-      });
-    }
+    final saved = await context.read<BookmarkProvider>().toggleBookmark(article);
+    if (!mounted || saved != null) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Could not update your bookmarks. Please try again.')));
   }
 
   @override
@@ -94,8 +79,7 @@ class _HomePageState extends State<HomePage> {
                 itemCount: articles.length,
                 itemBuilder: (context, index) {
                   final article = articles[index];
-                  final isBookmarked = bookmarkProvider.bookmarks
-                      .any((b) => b['title'] == article.title);
+                  final isBookmarked = bookmarkProvider.isBookmarked(article);
 
                   return Card(
                     shape: RoundedRectangleBorder(
