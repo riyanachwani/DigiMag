@@ -5,7 +5,9 @@ import 'package:digimag/pages/dashboard/dashboard/home.dart';
 import 'package:digimag/pages/dashboard/dashboard/search.dart';
 import 'package:digimag/pages/dashboard/drawer/drawer.dart';
 import 'package:provider/provider.dart';
-import 'package:digimag/main.dart'; // Import your ThemeModel here
+import 'package:digimag/main.dart';
+import 'package:digimag/utils/providers/bookmark_provider.dart';
+import 'package:digimag/utils/providers/category_provider.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -16,7 +18,19 @@ class DashboardPage extends StatefulWidget {
 
 class _DashboardPageState extends State<DashboardPage> {
   int _page = 0; // Track the selected page
-  GlobalKey<CurvedNavigationBarState> _bottomNavigationKey = GlobalKey();
+  final GlobalKey<CurvedNavigationBarState> _bottomNavigationKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    // The providers are created before sign-in, so load this reader's
+    // sections and bookmarks once the dashboard opens.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<CategoryProvider>().load();
+      context.read<BookmarkProvider>().loadBookmarks();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

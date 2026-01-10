@@ -15,11 +15,6 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   Future<List<Article>>? _articlesFuture;
 
-  @override
-  void initState() {
-    super.initState();
-    Provider.of<BookmarkProvider>(context, listen: false).loadBookmarks();
-  }
 
   // 🟢 Fetch articles based on favorite categories dynamically
   // 🟢 Fetch articles for all favorite categories
