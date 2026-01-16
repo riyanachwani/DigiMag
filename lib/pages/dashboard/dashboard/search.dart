@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer';
 
 import 'package:flutter/material.dart';
@@ -12,24 +13,92 @@ class SearchPage extends StatefulWidget {
 }
 
 class _SearchPageState extends State<SearchPage> {
+  static const _debounce = Duration(milliseconds: 450);
+  static const _minLength = 2;
+
+  final ApiService _api = ApiService();
+  final TextEditingController _controller = TextEditingController();
+  Timer? _timer;
+  int _requestId = 0;
+
   String query = '';
   List<Article> articles = [];
   bool isLoading = false;
+  String? _error;
 
-  void searchArticles(String query) async {
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// Waits for the reader to stop typing before searching, instead of
+  /// sending one request per key press.
+  void _onChanged(String value) {
+    query = value;
+    _timer?.cancel();
+    if (value.trim().length < _minLength) {
+      _requestId++;
+      setState(() {
+        articles = [];
+        isLoading = false;
+        _error = null;
+      });
+      return;
+    }
+    _timer = Timer(_debounce, () => searchArticles(value));
+  }
+
+  Future<void> searchArticles(String value) async {
+    final id = ++_requestId;
     setState(() {
       isLoading = true;
+      _error = null;
     });
-
     try {
-      articles = await ApiService().searchArticles(query);
+      final results = await _api.searchArticles(value);
+      // A slower, older request must not overwrite newer results.
+      if (!mounted || id != _requestId) return;
+      setState(() => articles = results);
+    } on ApiException catch (e) {
+      if (!mounted || id != _requestId) return;
+      setState(() => _error = e.message);
     } catch (e) {
       log('Error searching articles: $e');
+      if (!mounted || id != _requestId) return;
+      setState(() => _error = 'Search failed. Please try again.');
+    } finally {
+      if (mounted && id == _requestId) setState(() => isLoading = false);
     }
+  }
 
-    setState(() {
-      isLoading = false;
-    });
+  Widget _status() {
+    if (isLoading) {
+      return const Padding(
+        padding: EdgeInsets.all(24),
+        child: CircularProgressIndicator(),
+      );
+    }
+    final text = _error ??
+        (query.trim().length < _minLength
+            ? 'Type at least $_minLength letters to search.'
+            : 'No stories match "${query.trim()}".');
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        children: [
+          Text(text, textAlign: TextAlign.center),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: () => searchArticles(query),
+              child: const Text('Try again'),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   @override
@@ -46,25 +115,22 @@ class _SearchPageState extends State<SearchPage> {
         child: Column(
           children: [
             TextField(
+              controller: _controller,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (value) {
+                _timer?.cancel();
+                if (value.trim().length >= _minLength) searchArticles(value);
+              },
               decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.search),
                 hintText: 'Search Articles',
                 border: OutlineInputBorder(),
               ),
-              onChanged: (value) {
-                query = value;
-                if (query.isNotEmpty) {
-                  searchArticles(query);
-                } else {
-                  setState(() {
-                    articles = [];
-                  });
-                }
-              },
+              onChanged: _onChanged,
             ),
             const SizedBox(height: 10),
-            isLoading
-                ? const CircularProgressIndicator()
+            isLoading || _error != null || articles.isEmpty
+                ? _status()
                 : Expanded(
                     child: ListView.builder(
                       itemCount: articles.length,
