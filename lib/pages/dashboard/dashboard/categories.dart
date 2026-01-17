@@ -2,192 +2,158 @@ import 'dart:developer';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:digimag/main.dart';
-import 'package:digimag/utils/services/api_services.dart';
+
 import 'package:digimag/utils/providers/category_provider.dart';
+import 'package:digimag/utils/services/api_services.dart';
 
 class CategoriesPage extends StatefulWidget {
+  const CategoriesPage({super.key, this.api});
+
+  final ApiService? api;
+
   @override
-  _CategoriesPageState createState() => _CategoriesPageState();
+  State<CategoriesPage> createState() => _CategoriesPageState();
 }
 
 class _CategoriesPageState extends State<CategoriesPage> {
-  List<String> _availableCategories = [];
-  List<String> _likedCategories = [];
-  List<String> _unlikedCategories = [];
+  late final ApiService _api = widget.api ?? ApiService();
+  List<NewsSection> _sections = [];
   bool _isLoading = false;
-  final ApiService apiService = ApiService();
+  String? _error;
+  String _filter = '';
 
   @override
   void initState() {
     super.initState();
-    _loadAvailableCategories();
+    _loadSections();
   }
 
-  Future<void> _loadAvailableCategories() async {
+  Future<void> _loadSections() async {
     setState(() {
       _isLoading = true;
+      _error = null;
     });
     try {
-      List<String> categories = await apiService.getAvailableCategories();
-
-      List<String> formattedCategories = categories.map((category) {
-        if (category.isEmpty) return category; // Handle empty strings
-        String formattedCategory =
-            category[0].toUpperCase() + category.substring(1).toLowerCase();
-        return formattedCategory;
-      }).toList();
-
-      if (mounted) {
-        setState(() {
-          _availableCategories = formattedCategories;
-          _updateCategoryLists();
-        });
-      }
+      final sections = await _api.getSections();
+      if (mounted) setState(() => _sections = sections);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
     } catch (e) {
-      log('Error loading categories: $e');
+      log('Error loading sections: $e');
+      if (mounted) setState(() => _error = 'Could not load the sections.');
     } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  void _updateCategoryLists() {
-    final categoryProvider =
-        Provider.of<CategoryProvider>(context, listen: false);
-    setState(() {
-      _likedCategories = categoryProvider.likedCategories.toList();
-
-      // Capitalize the first letter and lowercase the rest for consistency
-      _unlikedCategories = _availableCategories
-          .where((category) =>
-              !categoryProvider.likedCategories.contains(category))
-          .map((category) =>
-              category[0].toUpperCase() + category.substring(1).toLowerCase())
-          .toList();
-    });
+  Future<void> _toggle(NewsSection section) async {
+    final saved = await context.read<CategoryProvider>().toggleCategory(section.id);
+    if (!saved && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Could not save your change. Please try again.')));
+    }
   }
 
-  Future<void> _toggleFavoriteCategory(String category) async {
-    final categoryProvider =
-        Provider.of<CategoryProvider>(context, listen: false);
-    await categoryProvider.toggleCategory(category);
-    _updateCategoryLists(); // Update lists immediately after toggling
+  List<NewsSection> _matching() {
+    final q = _filter.trim().toLowerCase();
+    if (q.isEmpty) return _sections;
+    return _sections
+        .where((s) =>
+            s.title.toLowerCase().contains(q) || s.id.toLowerCase().contains(q))
+        .toList();
   }
 
   @override
   Widget build(BuildContext context) {
-    final categoryProvider = Provider.of<CategoryProvider>(context);
+    final provider = context.watch<CategoryProvider>();
+    final matching = _matching();
+    final liked = matching.where((s) => provider.isLiked(s.id)).toList();
+    final others = matching.where((s) => !provider.isLiked(s.id)).toList();
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(
+        title: const Text(
           "Categories",
           style: TextStyle(fontFamily: "RosebayRegular", fontSize: 20),
         ),
         automaticallyImplyLeading: false,
       ),
       body: _isLoading
-          ? Center(child: CircularProgressIndicator())
-          : Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: TextField(
-                    decoration: InputDecoration(
-                      prefixIcon: Icon(Icons.search),
-                      hintText: 'Search categories',
-                      border: OutlineInputBorder(),
-                    ),
-                    onChanged: (value) {
-                      setState(() {
-                        _likedCategories = _availableCategories
-                            .where((category) =>
-                                categoryProvider.likedCategories
-                                    .contains(category) &&
-                                category
-                                    .toLowerCase()
-                                    .contains(value.toLowerCase()))
-                            .toList();
-                        _unlikedCategories = _availableCategories
-                            .where((category) =>
-                                !categoryProvider.likedCategories
-                                    .contains(category) &&
-                                category
-                                    .toLowerCase()
-                                    .contains(value.toLowerCase()))
-                            .toList();
-                      });
-                    },
-                  ),
-                ),
-                Expanded(
-                  child: ListView(
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      _buildCategorySection(
-                          'Liked Categories', _likedCategories, true),
-                      _buildCategorySection(
-                          'Unliked Categories', _unlikedCategories, false),
+                      Text(_error!),
+                      const SizedBox(height: 12),
+                      OutlinedButton(
+                          onPressed: _loadSections,
+                          child: const Text('Try again')),
                     ],
                   ),
+                )
+              : Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: TextField(
+                        decoration: const InputDecoration(
+                          prefixIcon: Icon(Icons.search),
+                          hintText: 'Search categories',
+                          border: OutlineInputBorder(),
+                        ),
+                        onChanged: (value) => setState(() => _filter = value),
+                      ),
+                    ),
+                    Expanded(
+                      child: ListView(
+                        children: [
+                          _buildSection('Following', liked),
+                          _buildSection('More sections', others),
+                          if (matching.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.all(24),
+                              child: Center(
+                                  child: Text('No sections match your search.')),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
     );
   }
 
-  Widget _buildCategorySection(
-      String title, List<String> categories, bool isLikedSection) {
-    final themeModel = Provider.of<ThemeModel>(context);
-    final isDarkMode = themeModel.mode == ThemeMode.dark;
-
-    final tileShade = isDarkMode ? Colors.black : Colors.white;
-
+  Widget _buildSection(String title, List<NewsSection> sections) {
+    if (sections.isEmpty) return const SizedBox.shrink();
+    final provider = context.watch<CategoryProvider>();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.all(10.0),
-          child: Text(
-            title,
-            style: TextStyle(
-              fontFamily: "RosebayRegular",
-              fontSize: 18,
-            ),
-          ),
+          child: Text(title,
+              style: const TextStyle(fontFamily: "RosebayRegular", fontSize: 18)),
         ),
-        ...categories.map((category) {
-          bool isFavorite = Provider.of<CategoryProvider>(context)
-              .likedCategories
-              .contains(category);
+        ...sections.map((section) {
+          final isFavorite = provider.isLiked(section.id);
           return Card(
-            margin: EdgeInsets.symmetric(vertical: 8.0, horizontal: 15.0),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12.0),
-            ),
-            elevation: 4.0,
+            margin: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 15.0),
             child: ListTile(
-              contentPadding: EdgeInsets.all(16.0),
-              title: Text(
-                category[0].toUpperCase() + category.substring(1).toLowerCase(),
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
+              title: Text(section.title,
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
               trailing: IconButton(
+                tooltip: isFavorite ? 'Unfollow' : 'Follow',
                 icon: Icon(
                   isFavorite ? Icons.favorite : Icons.favorite_border,
                   color: isFavorite ? Colors.red : Colors.grey,
                 ),
-                onPressed: () => _toggleFavoriteCategory(category),
+                onPressed: () => _toggle(section),
               ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12.0),
-              ),
-              tileColor: tileShade,
             ),
           );
-        }).toList(),
+        }),
       ],
     );
   }
