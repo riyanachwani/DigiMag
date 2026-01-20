@@ -1,15 +1,11 @@
-import 'dart:developer';
-
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:digimag/main.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/widgets.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:digimag/utils/services/auth_service.dart';
+import 'package:digimag/utils/validators.dart';
 import '../../utils/routes/routes.dart';
 
 class RegisterPage extends StatefulWidget {
@@ -25,36 +21,25 @@ class _RegisterPageState extends State<RegisterPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _nameController = TextEditingController();
-  bool _isLoggedIn = false;
   final _formKey = GlobalKey<FormState>();
 
+  final AuthService _authService = AuthService();
+  bool _isBusy = false;
+
   @override
-  void initState() {
-    super.initState();
-    _checkLoginStatus();
-  }
-
-  Future<void> _saveLoginStatus(bool isLoggedIn) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('isLoggedIn', isLoggedIn);
-  }
-
-  Future<void> _checkLoginStatus() async {
-    final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      _isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
-    });
-    if (_isLoggedIn) {
-      Navigator.pushReplacementNamed(context, MyRoutes.dashboardRoute);
-    }
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    _nameController.dispose();
+    super.dispose();
   }
 
   void _showAlertDialog(String message) {
     showDialog(
         context: context,
         builder: (context) => AlertDialog(
-              title: const Text("Error in registration"),
-              content: Text(message, style: TextStyle(fontSize: 16)),
+              title: const Text("Couldn't create your account"),
+              content: Text(message, style: const TextStyle(fontSize: 16)),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(context),
@@ -63,104 +48,34 @@ class _RegisterPageState extends State<RegisterPage> {
             ));
   }
 
-  void moveToDashboard(BuildContext context) async {
-    if (_formKey.currentState!.validate()) {
-      try {
-        User? user = await signInWithEmail(
-          name: _nameController.text,
-          email: _emailController.text,
-          password: _passwordController.text,
-          context: context,
-        );
-        if (user != null) {
-          await _saveLoginStatus(true);
-          Navigator.pushReplacementNamed(context, MyRoutes.dashboardRoute);
-        } else {
-          _showAlertDialog("Error in Signing In. Try Again");
-        }
-      } catch (e) {
-        log("Error $e");
+  Future<void> _run(Future<bool> Function() action) async {
+    if (_isBusy) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _isBusy = true);
+    try {
+      final ok = await action();
+      if (ok && mounted) {
+        Navigator.pushNamedAndRemoveUntil(
+            context, MyRoutes.dashboardRoute, (route) => false);
       }
+    } on AuthFailure catch (e) {
+      if (mounted) _showAlertDialog(e.message);
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
     }
   }
 
-  static Future<User?> signInWithEmail({
-    required String name,
-    required String email,
-    required String password,
-    required BuildContext context,
-  }) async {
-    FirebaseAuth auth = FirebaseAuth.instance;
-    try {
-      UserCredential userCredential = await auth.createUserWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-
-// Get the newly created user's ID
-      String userId = userCredential.user!.uid;
-
-      // Create a new document in the 'users' collection with the user's ID
-      await FirebaseFirestore.instance.collection('users').doc(userId).set({
-        'Name': name,
-        'Email': email,
-      });
-
-      return userCredential.user;
-    } on FirebaseAuthException catch (e) {
-      if (e.code == 'user-not-found') {
-        log("No user found for that email.");
-      } else if (e.code == 'wrong-password') {
-        log("Wrong password provided for that user.");
-      } else {
-        log("Error signing in. Check the email and password again.");
-      }
-      return null;
-    } catch (e) {
-      log("Error $e");
-      return null;
-    }
+  void moveToDashboard(BuildContext context) {
+    if (!_formKey.currentState!.validate()) return;
+    _run(() async {
+      await _authService.register(_nameController.text, _emailController.text,
+          _passwordController.text);
+      return true;
+    });
   }
 
-  Future<void> GoogleRegister() async {
-    try {
-      final GoogleSignIn googleSignIn = GoogleSignIn(
-        clientId:
-            "1058201854206-2vtgp3rb978b8itl4o92or1vhpqblilf.apps.googleusercontent.com", // Web Client ID
-      );
-
-      await googleSignIn.signOut();
-      final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
-
-      if (googleUser != null) {
-        final GoogleSignInAuthentication googleAuth =
-            await googleUser.authentication;
-
-        final credential = GoogleAuthProvider.credential(
-          accessToken: googleAuth.accessToken,
-          idToken: googleAuth.idToken,
-        );
-
-        final UserCredential userCredential =
-            await FirebaseAuth.instance.signInWithCredential(credential);
-        User? user = userCredential.user;
-
-        if (user != null) {
-          await FirebaseFirestore.instance
-              .collection('users')
-              .doc(user.uid)
-              .set({
-            'Name': user.displayName ?? "",
-            'Email': user.email ?? "",
-          });
-
-          await _saveLoginStatus(true);
-          Navigator.pushReplacementNamed(context, MyRoutes.dashboardRoute);
-        }
-      }
-    } catch (e) {
-      log("Error during Google Sign-In: $e");
-    }
+  void googleRegister() {
+    _run(() async => await _authService.signInWithGoogle() != null);
   }
 
   @override
@@ -253,9 +168,7 @@ class _RegisterPageState extends State<RegisterPage> {
                         ],
                       ),
                       child: InkWell(
-                        onTap: () {
-                          moveToDashboard(context);
-                        },
+                        onTap: _isBusy ? null : () => moveToDashboard(context),
                         borderRadius: BorderRadius.circular(15),
                         splashColor: Colors.black,
                         highlightColor: Colors.black,
@@ -265,14 +178,21 @@ class _RegisterPageState extends State<RegisterPage> {
                             borderRadius: BorderRadius.circular(15),
                           ),
                           child: Center(
-                            child: Text(
-                              "Register",
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 20,
-                                color: Colors.black,
-                              ),
-                            ),
+                            child: _isBusy
+                                ? const SizedBox(
+                                    width: 24,
+                                    height: 24,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2.5),
+                                  )
+                                : Text(
+                                    "Register",
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 20,
+                                      color: Colors.black,
+                                    ),
+                                  ),
                           ),
                         ),
                       ),
@@ -309,7 +229,7 @@ class _RegisterPageState extends State<RegisterPage> {
                     padding: EdgeInsets.symmetric(horizontal: 10),
                     child: GestureDetector(
                       onTap: () {
-                        GoogleRegister();
+                        googleRegister();
                       },
                       child: Container(
                         height: size.height * 0.08,
@@ -394,15 +314,12 @@ class _RegisterPageState extends State<RegisterPage> {
       padding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       child: TextFormField(
         controller: controller,
-        validator: (value) {
-          if (value == null || value.isEmpty) {
-            return 'Please enter ${isEmail ? 'an email' : 'a name'}';
-          } else if (isEmail &&
-              !RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(value)) {
-            return 'Please enter a valid email';
-          }
-          return null;
-        },
+        validator: isEmail ? Validators.email : Validators.name,
+        keyboardType: isEmail ? TextInputType.emailAddress : TextInputType.name,
+        textCapitalization:
+            isEmail ? TextCapitalization.none : TextCapitalization.words,
+        autofillHints: [isEmail ? AutofillHints.email : AutofillHints.name],
+        textInputAction: TextInputAction.next,
         decoration: InputDecoration(
           contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 22),
           fillColor: Colors.white,
@@ -427,14 +344,10 @@ class _RegisterPageState extends State<RegisterPage> {
       child: TextFormField(
         controller: _passwordController,
         obscureText: !_isPasswordVisible,
-        validator: (value) {
-          if (value == null || value.isEmpty) {
-            return 'Please enter a password';
-          } else if (value.length < 6) {
-            return 'Password should be at least 6 characters';
-          }
-          return null;
-        },
+        validator: Validators.newPassword,
+        autofillHints: const [AutofillHints.newPassword],
+        textInputAction: TextInputAction.done,
+        onFieldSubmitted: (_) => moveToDashboard(context),
         decoration: InputDecoration(
           contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 22),
           fillColor: Colors.white,
