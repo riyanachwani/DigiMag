@@ -1,14 +1,11 @@
-import 'dart:developer';
-
 import 'package:digimag/main.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/widgets.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:digimag/utils/services/auth_service.dart';
+import 'package:digimag/utils/validators.dart';
 import '../../utils/routes/routes.dart';
 
 class SigninPage extends StatefulWidget {
@@ -30,17 +27,22 @@ class _SigninPageState extends State<SigninPage> {
     super.initState();
   }
 
-  Future<void> _saveLoginStatus(bool isLoggedIn) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('isLoggedIn', isLoggedIn);
+  final AuthService _authService = AuthService();
+  bool _isBusy = false;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
   }
 
   void _showAlertDialog(String message) {
     showDialog(
         context: context,
         builder: (context) => AlertDialog(
-              title: const Text("Error in registration"),
-              content: Text(message, style: TextStyle(fontSize: 16)),
+              title: const Text("Couldn't sign in"),
+              content: Text(message, style: const TextStyle(fontSize: 16)),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(context),
@@ -49,82 +51,34 @@ class _SigninPageState extends State<SigninPage> {
             ));
   }
 
-  void moveToDashboard(BuildContext context) async {
-    if (_formKey.currentState!.validate()) {
-      try {
-        User? user = await register(
-          email: _emailController.text,
-          password: _passwordController.text,
-          context: context,
-        );
-        if (user != null) {
-          await _saveLoginStatus(true);
-          Navigator.pushReplacementNamed(context, MyRoutes.dashboardRoute);
-        } else {
-          _showAlertDialog("Error in Registering. Try Again");
-        }
-      } catch (e) {
-        log("Error $e");
+  Future<void> _run(Future<bool> Function() action) async {
+    if (_isBusy) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _isBusy = true);
+    try {
+      final ok = await action();
+      if (ok && mounted) {
+        Navigator.pushNamedAndRemoveUntil(
+            context, MyRoutes.dashboardRoute, (route) => false);
       }
+    } on AuthFailure catch (e) {
+      if (mounted) _showAlertDialog(e.message);
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
     }
   }
 
-  static Future<User?> register({
-    required String email,
-    required String password,
-    required BuildContext context,
-  }) async {
-    FirebaseAuth auth = FirebaseAuth.instance;
-    try {
-      UserCredential userCredential = await auth.signInWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-      return userCredential.user;
-    } on FirebaseAuthException catch (e) {
-      if (e.code == 'email-already-in-use') {
-        log("Account with the same email already exists.");
-      } else {
-        log("Error signing in-Check the email and password again.");
-      }
-      return null;
-    } catch (e) {
-      log("Error $e");
-      return null;
-    }
+  void moveToDashboard(BuildContext context) {
+    if (!_formKey.currentState!.validate()) return;
+    _run(() async {
+      await _authService.signIn(
+          _emailController.text, _passwordController.text);
+      return true;
+    });
   }
 
-  Future<void> GoogleRegister() async {
-    try {
-      // Trigger the Google Sign-In process
-      final GoogleSignIn googleSignIn = GoogleSignIn();
-      final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
-
-      if (googleUser != null) {
-        // Obtain the auth details from the request
-        final GoogleSignInAuthentication googleAuth =
-            await googleUser.authentication;
-
-        // Create a new credential
-        final credential = GoogleAuthProvider.credential(
-          accessToken: googleAuth.accessToken,
-          idToken: googleAuth.idToken,
-        );
-
-        final UserCredential userCredential =
-            await FirebaseAuth.instance.signInWithCredential(credential);
-
-        User? user = userCredential.user;
-
-        if (user != null) {
-          await _saveLoginStatus(true);
-          Navigator.pushReplacementNamed(
-              context, MyRoutes.dashboardRoute); // Redirect to home page
-        }
-      }
-    } catch (e) {
-      log("Error during Google Sign-In: $e");
-    }
+  void googleSignIn() {
+    _run(() async => await _authService.signInWithGoogle() != null);
   }
 
   @override
@@ -240,9 +194,7 @@ class _SigninPageState extends State<SigninPage> {
                         ],
                       ),
                       child: InkWell(
-                        onTap: () {
-                          moveToDashboard(context);
-                        },
+                        onTap: _isBusy ? null : () => moveToDashboard(context),
                         borderRadius: BorderRadius.circular(15),
                         splashColor: Colors.black,
                         highlightColor: Colors.black,
@@ -252,14 +204,21 @@ class _SigninPageState extends State<SigninPage> {
                             borderRadius: BorderRadius.circular(15),
                           ),
                           child: Center(
-                            child: Text(
-                              "Sign in",
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 20,
-                                color: Colors.black,
-                              ),
-                            ),
+                            child: _isBusy
+                                ? const SizedBox(
+                                    width: 24,
+                                    height: 24,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2.5),
+                                  )
+                                : Text(
+                                    "Sign in",
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 20,
+                                      color: Colors.black,
+                                    ),
+                                  ),
                           ),
                         ),
                       ),
@@ -296,7 +255,7 @@ class _SigninPageState extends State<SigninPage> {
                     padding: EdgeInsets.symmetric(horizontal: 10),
                     child: GestureDetector(
                       onTap: () {
-                        GoogleRegister();
+                        googleSignIn();
                       },
                       child: Container(
                         height: size.height * 0.08,
@@ -380,14 +339,10 @@ class _SigninPageState extends State<SigninPage> {
       padding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       child: TextFormField(
         controller: _emailController,
-        validator: (value) {
-          if (value == null || value.isEmpty) {
-            return 'Please enter an email';
-          } else if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(value)) {
-            return 'Please enter a valid email';
-          }
-          return null;
-        },
+        validator: Validators.email,
+        keyboardType: TextInputType.emailAddress,
+        autofillHints: const [AutofillHints.email],
+        textInputAction: TextInputAction.next,
         decoration: InputDecoration(
           contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 22),
           fillColor: Colors.white,
@@ -412,14 +367,10 @@ class _SigninPageState extends State<SigninPage> {
       child: TextFormField(
         controller: _passwordController,
         obscureText: !_isPasswordVisible,
-        validator: (value) {
-          if (value == null || value.isEmpty) {
-            return 'Please enter a password';
-          } else if (value.length < 6) {
-            return 'Password should be at least 6 characters';
-          }
-          return null;
-        },
+        validator: Validators.requiredPassword,
+        autofillHints: const [AutofillHints.password],
+        textInputAction: TextInputAction.done,
+        onFieldSubmitted: (_) => moveToDashboard(context),
         decoration: InputDecoration(
           contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 22),
           fillColor: Colors.white,
