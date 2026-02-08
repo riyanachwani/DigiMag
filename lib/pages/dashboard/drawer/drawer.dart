@@ -2,13 +2,11 @@ import 'dart:developer';
 
 import 'package:digimag/utils/providers/bookmark_provider.dart';
 import 'package:digimag/utils/providers/category_provider.dart';
+import 'package:digimag/utils/services/auth_service.dart';
 import 'package:digimag/utils/services/user_services.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:digimag/utils/routes/routes.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class DrawerPage extends StatefulWidget {
   const DrawerPage({Key? key}) : super(key: key);
@@ -48,16 +46,9 @@ class _DrawerPageState extends State<DrawerPage> {
   Future<void> _logout() async {
     final categories = context.read<CategoryProvider>();
     final bookmarks = context.read<BookmarkProvider>();
-    try {
-      await GoogleSignIn().signOut();
-    } catch (_) {
-      // The reader may not have used Google; nothing to sign out of.
-    }
-    await FirebaseAuth.instance.signOut();
+    await AuthService().signOut();
     categories.clear();
     bookmarks.clear();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('isLoggedIn', false); // Update SharedPreferences
     if (mounted) {
       Navigator.of(context)
           .pushNamedAndRemoveUntil(MyRoutes.landingRoute, (route) => false);
