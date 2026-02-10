@@ -2,7 +2,7 @@ import 'package:digimag/main.dart';
 import 'package:digimag/utils/routes/routes.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:digimag/utils/services/auth_service.dart';
 import 'dart:async';
 
 class SplashScreen extends StatefulWidget {
@@ -20,10 +20,12 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _navigateToNextScreen() async {
-    await Future.delayed(const Duration(seconds: 3)); // Simulate loading time
-
-    final prefs = await SharedPreferences.getInstance();
-    bool isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
+    // Show the logo briefly while checking the saved session in parallel.
+    final results = await Future.wait([
+      AuthService.hasSession(),
+      Future.delayed(const Duration(milliseconds: 1200)),
+    ]);
+    final isLoggedIn = results.first as bool;
 
     if (mounted) {
       Navigator.pushReplacementNamed(

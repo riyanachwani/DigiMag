@@ -3,7 +3,6 @@ import 'package:digimag/main.dart';
 import 'package:digimag/utils/routes/routes.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:digimag/utils/responsive.dart';
 
 class LandingPage extends StatefulWidget {
@@ -14,23 +13,6 @@ class LandingPage extends StatefulWidget {
 }
 
 class _LandingPageState extends State<LandingPage> {
-  bool _isLoggedIn = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _checkLoginStatus();
-  }
-
-  Future<void> _checkLoginStatus() async {
-    final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      _isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
-    });
-    if (_isLoggedIn) {
-      Navigator.pushReplacementNamed(context, MyRoutes.dashboardRoute);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -185,7 +167,7 @@ class _LandingPageState extends State<LandingPage> {
     return Expanded(
       child: InkWell(
         onTap: () {
-          Navigator.pushReplacementNamed(context, route);
+          Navigator.pushNamed(context, route);
         },
         borderRadius: BorderRadius.circular(15),
         splashColor: Colors.black,
