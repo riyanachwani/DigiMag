@@ -40,8 +40,7 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
       return;
     }
     try {
-      final opened =
-          await launchUrl(url, mode: LaunchMode.externalApplication);
+      final opened = await launchUrl(url, mode: LaunchMode.externalApplication);
       if (!opened) _showMessage('Could not open the story.');
     } catch (_) {
       _showMessage('Could not open the story.');

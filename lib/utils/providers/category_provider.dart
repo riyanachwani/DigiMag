@@ -35,7 +35,8 @@ class CategoryProvider extends ChangeNotifier {
     notifyListeners();
     try {
       final stored = await _service.getFavoriteCategories();
-      _likedCategories = stored.map(normalize).where((id) => id.isNotEmpty).toSet();
+      _likedCategories =
+          stored.map(normalize).where((id) => id.isNotEmpty).toSet();
       _hasLoaded = true;
     } catch (e) {
       log('Could not load favourite sections: $e');

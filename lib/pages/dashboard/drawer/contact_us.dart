@@ -23,7 +23,7 @@ class _ContactUsPageState extends State<ContactUsPage> {
   @override
   void initState() {
     super.initState();
-    _loadUserInfo(); 
+    _loadUserInfo();
   }
 
   /// **Load user info from Firestore**

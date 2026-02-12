@@ -46,9 +46,9 @@ class _FeedbackPageState extends State<FeedbackPage> {
     setState(() => _isLoading = true);
 
     // EmailJS API details
-    const serviceId = 'service_n1l8wdg'; 
-    const templateId = 'template_welayn5'; 
-    const userId = 'nPK05NiIdmRfWb5tF'; 
+    const serviceId = 'service_n1l8wdg';
+    const templateId = 'template_welayn5';
+    const userId = 'nPK05NiIdmRfWb5tF';
     const emailEndpoint = 'https://api.emailjs.com/api/v1.0/email/send';
 
     // Prepare email data

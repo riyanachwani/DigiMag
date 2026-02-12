@@ -47,7 +47,8 @@ class _CategoriesPageState extends State<CategoriesPage> {
   }
 
   Future<void> _toggle(NewsSection section) async {
-    final saved = await context.read<CategoryProvider>().toggleCategory(section.id);
+    final saved =
+        await context.read<CategoryProvider>().toggleCategory(section.id);
     if (!saved && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('Could not save your change. Please try again.')));
@@ -115,7 +116,8 @@ class _CategoriesPageState extends State<CategoriesPage> {
                             const Padding(
                               padding: EdgeInsets.all(24),
                               child: Center(
-                                  child: Text('No sections match your search.')),
+                                  child:
+                                      Text('No sections match your search.')),
                             ),
                         ],
                       ),
@@ -134,7 +136,8 @@ class _CategoriesPageState extends State<CategoriesPage> {
         Padding(
           padding: const EdgeInsets.all(10.0),
           child: Text(title,
-              style: const TextStyle(fontFamily: "RosebayRegular", fontSize: 18)),
+              style:
+                  const TextStyle(fontFamily: "RosebayRegular", fontSize: 18)),
         ),
         ...sections.map((section) {
           final isFavorite = provider.isLiked(section.id);

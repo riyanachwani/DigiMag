@@ -68,8 +68,7 @@ class AuthService {
   /// Returns null when the reader closes the Google account picker.
   Future<User?> signInWithGoogle() async {
     try {
-      final googleSignIn =
-          GoogleSignIn(clientId: kIsWeb ? _webClientId : null);
+      final googleSignIn = GoogleSignIn(clientId: kIsWeb ? _webClientId : null);
       final account = await googleSignIn.signIn();
       if (account == null) return null;
       final tokens = await account.authentication;
@@ -88,7 +87,8 @@ class AuthService {
       throw AuthFailure(authErrorMessage(e.code));
     } catch (e) {
       log('Google sign-in failed: $e');
-      throw const AuthFailure('Google sign-in did not complete. Please try again.');
+      throw const AuthFailure(
+          'Google sign-in did not complete. Please try again.');
     }
   }
 
