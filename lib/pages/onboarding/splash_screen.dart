@@ -38,11 +38,11 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     final themeModel = Provider.of<ThemeModel>(context);
-    
+
     return Scaffold(
-backgroundColor:
-          themeModel.mode == ThemeMode.light ? Colors.white : Colors.black,
-            body: Center(
+      backgroundColor:
+          !themeModel.isDark(context) ? Colors.white : Colors.black,
+      body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -50,7 +50,7 @@ backgroundColor:
               "assets/images/applogo.png", // Same logo file
               width: 300,
               height: 300,
-              color: themeModel.mode == ThemeMode.light
+              color: !themeModel.isDark(context)
                   ? Colors.black
                   : Colors.white, // 🟢 Tint logo based on theme
               colorBlendMode: BlendMode.srcIn, // Apply color tint

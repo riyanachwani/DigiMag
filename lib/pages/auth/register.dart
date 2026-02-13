@@ -93,12 +93,10 @@ class _RegisterPageState extends State<RegisterPage> {
         actions: [
           IconButton(
             onPressed: () {
-              themeModel.toggleTheme();
+              themeModel.toggleTheme(context);
             },
             icon: Icon(
-              themeModel.mode == ThemeMode.light
-                  ? Icons.dark_mode
-                  : Icons.light_mode,
+              !themeModel.isDark(context) ? Icons.dark_mode : Icons.light_mode,
             ),
           )
         ],
@@ -107,7 +105,7 @@ class _RegisterPageState extends State<RegisterPage> {
         child: Container(
           padding: EdgeInsets.symmetric(horizontal: 10, vertical: 25),
           decoration: BoxDecoration(
-            gradient: themeModel.mode == ThemeMode.light
+            gradient: !themeModel.isDark(context)
                 ? LinearGradient(
                     colors: [Color.fromARGB(125, 209, 191, 239), Colors.white],
                     begin: Alignment.topCenter,

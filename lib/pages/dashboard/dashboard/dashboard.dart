@@ -36,7 +36,7 @@ class _DashboardPageState extends State<DashboardPage> {
   Widget build(BuildContext context) {
     return Consumer<ThemeModel>(
       builder: (context, themeModel, child) {
-        final isDarkMode = themeModel.mode == ThemeMode.dark;
+        final isDarkMode = themeModel.isDark(context);
 
         // This ensures the text color changes based on the theme
         final textStyle = isDarkMode
@@ -76,10 +76,10 @@ class _DashboardPageState extends State<DashboardPage> {
             actions: [
               IconButton(
                 onPressed: () {
-                  themeModel.toggleTheme(); // Switch theme when tapped
+                  themeModel.toggleTheme(context); // Switch theme when tapped
                 },
                 icon: Icon(
-                  themeModel.mode == ThemeMode.light
+                  !themeModel.isDark(context)
                       ? Icons.dark_mode
                       : Icons.light_mode,
                 ),

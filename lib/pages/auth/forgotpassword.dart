@@ -77,19 +77,17 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         actions: [
           IconButton(
             onPressed: () {
-              themeModel.toggleTheme();
+              themeModel.toggleTheme(context);
             },
             icon: Icon(
-              themeModel.mode == ThemeMode.light
-                  ? Icons.dark_mode
-                  : Icons.light_mode,
+              !themeModel.isDark(context) ? Icons.dark_mode : Icons.light_mode,
             ),
           ),
         ],
       ),
       body: Container(
         decoration: BoxDecoration(
-          gradient: themeModel.mode == ThemeMode.light
+          gradient: !themeModel.isDark(context)
               ? const LinearGradient(
                   colors: [
                     Color.fromARGB(125, 209, 191, 239),
@@ -150,7 +148,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                       width: double.infinity,
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: themeModel.mode == ThemeMode.light
+                          backgroundColor: !themeModel.isDark(context)
                               ? const Color(0xFF7B4CF5)
                               : const Color(0xFF3E275C),
                           padding: const EdgeInsets.symmetric(vertical: 12),

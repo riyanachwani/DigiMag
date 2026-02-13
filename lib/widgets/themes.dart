@@ -1,33 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// **Theme Model for Managing Theme State**
-class ThemeModel extends ChangeNotifier {
-  ThemeMode _mode = ThemeMode.system; // 🔄 Default: System theme
-
-  ThemeMode get mode => _mode;
-
-  /// **Toggle Theme with `setState` Trick**
-  void toggleTheme() {
-    _mode = _mode == ThemeMode.light ? ThemeMode.dark : ThemeMode.light;
-    notifyListeners(); // 🔄 Force rebuild on theme change
-  }
-}
-
 /// **Light and Dark Themes for the App**
 class MyTheme {
   static ThemeData lightTheme(BuildContext context) => ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
         fontFamily: GoogleFonts.arOneSans().fontFamily,
-        scaffoldBackgroundColor: const Color(0xFFF5F5F5), 
+        scaffoldBackgroundColor: const Color(0xFFF5F5F5),
         drawerTheme: const DrawerThemeData(
           backgroundColor: Colors.white,
         ),
         textTheme: TextTheme(
-          titleLarge: const TextStyle(
-              color: Colors.black), 
-          bodyMedium: const TextStyle(
-              color: Colors.black87), 
+          titleLarge: const TextStyle(color: Colors.black),
+          bodyMedium: const TextStyle(color: Colors.black87),
         ),
         appBarTheme: const AppBarTheme(
           color: Color.fromARGB(125, 209, 191, 239),
@@ -45,10 +30,8 @@ class MyTheme {
           backgroundColor: Colors.black,
         ),
         textTheme: const TextTheme(
-          titleLarge:
-              TextStyle(color: Colors.white), 
-          bodyMedium:
-              TextStyle(color: Colors.white70), 
+          titleLarge: TextStyle(color: Colors.white),
+          bodyMedium: TextStyle(color: Colors.white70),
         ),
         appBarTheme: const AppBarTheme(
           color: Colors.black,

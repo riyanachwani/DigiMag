@@ -13,7 +13,6 @@ class LandingPage extends StatefulWidget {
 }
 
 class _LandingPageState extends State<LandingPage> {
-
   @override
   Widget build(BuildContext context) {
     Size size = MediaQuery.of(context).size;
@@ -22,7 +21,7 @@ class _LandingPageState extends State<LandingPage> {
 
     return Scaffold(
       backgroundColor:
-          themeModel.mode == ThemeMode.light ? Colors.white : Colors.black,
+          !themeModel.isDark(context) ? Colors.white : Colors.black,
       appBar: AppBar(
         centerTitle: true,
         title: const Text(
@@ -32,20 +31,20 @@ class _LandingPageState extends State<LandingPage> {
         actions: [
           IconButton(
             onPressed: () {
-              themeModel.toggleTheme();
+              themeModel.toggleTheme(context);
             },
             icon: Icon(
-              themeModel.mode == ThemeMode.light
-                  ? Icons.dark_mode
-                  : Icons.light_mode,
+              !themeModel.isDark(context) ? Icons.dark_mode : Icons.light_mode,
             ),
           )
         ],
       ),
       body: SafeArea(
         child: isMobile
-            ? _mobileLayout(size, themeModel.mode)
-            : _webLayout(size, themeModel.mode),
+            ? _mobileLayout(size,
+                themeModel.isDark(context) ? ThemeMode.dark : ThemeMode.light)
+            : _webLayout(size,
+                themeModel.isDark(context) ? ThemeMode.dark : ThemeMode.light),
       ),
     );
   }
