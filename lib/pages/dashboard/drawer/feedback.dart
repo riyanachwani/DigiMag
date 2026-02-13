@@ -1,7 +1,7 @@
-import 'dart:convert';
 import 'dart:developer';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+import 'package:digimag/utils/services/email_service.dart';
+import 'package:digimag/utils/validators.dart';
 import 'package:digimag/utils/services/user_services.dart';
 
 class FeedbackPage extends StatefulWidget {
@@ -30,6 +30,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
   Future<void> _loadUserInfo() async {
     try {
       Map<String, String?> userInfo = await _userService.getUserInfo();
+      if (!mounted) return;
       setState(() {
         _nameController.text = userInfo['Name'] ?? 'Guest';
         _emailController.text = userInfo['Email'] ?? 'No email';
@@ -42,46 +43,27 @@ class _FeedbackPageState extends State<FeedbackPage> {
   /// **Send Feedback via EmailJS Gmail API**
   Future<void> _submitFeedback() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_rating == 0) {
+      _showSnackBar('Please tap a star to rate the app.');
+      return;
+    }
 
     setState(() => _isLoading = true);
 
     // EmailJS API details
-    const serviceId = 'service_n1l8wdg';
-    const templateId = 'template_welayn5';
-    const userId = 'nPK05NiIdmRfWb5tF';
-    const emailEndpoint = 'https://api.emailjs.com/api/v1.0/email/send';
-
-    // Prepare email data
-    final emailData = {
-      'service_id': serviceId,
-      'template_id': templateId,
-      'user_id': userId,
-      'template_params': {
-        'user_name': _nameController.text,
-        'user_email': _emailController.text,
-        'user_feedback': _feedbackController.text,
-        'user_rating': '⭐' * _rating, // Pass star rating
-        'to_email': 'riyanachwani220@gmail.com' // Send to email
-      },
-    };
-
-    try {
-      final response = await http.post(
-        Uri.parse(emailEndpoint),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(emailData),
-      );
-
-      if (response.statusCode == 200) {
-        _showSnackBar('Feedback submitted successfully! Thank you 😊');
-        _clearForm();
-      } else {
-        _showSnackBar('Failed to send feedback. Please try again.');
-      }
-    } catch (e) {
-      _showSnackBar('An error occurred: $e');
-    } finally {
-      setState(() => _isLoading = false);
+    final error = await EmailService().send(EmailService.feedbackTemplate, {
+      'user_name': _nameController.text.trim(),
+      'user_email': _emailController.text.trim(),
+      'user_feedback': _feedbackController.text.trim(),
+      'user_rating': '$_rating/5 ${'⭐' * _rating}',
+    });
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+    if (error == null) {
+      _showSnackBar('Thanks for your feedback!');
+      _clearForm();
+    } else {
+      _showSnackBar(error);
     }
   }
 
@@ -159,8 +141,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    validator: (value) =>
-                        value!.isEmpty ? 'Please enter your name' : null,
+                    validator: Validators.name,
                   ),
                   const SizedBox(height: 20),
                   TextFormField(
@@ -171,13 +152,8 @@ class _FeedbackPageState extends State<FeedbackPage> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    validator: (value) {
-                      if (value!.isEmpty) return 'Please enter your email';
-                      if (!RegExp(r'\S+@\S+\.\S+').hasMatch(value)) {
-                        return 'Please enter a valid email';
-                      }
-                      return null;
-                    },
+                    validator: Validators.email,
+                    keyboardType: TextInputType.emailAddress,
                   ),
                   const SizedBox(height: 20),
                   TextFormField(
@@ -189,8 +165,8 @@ class _FeedbackPageState extends State<FeedbackPage> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    validator: (value) =>
-                        value!.isEmpty ? 'Please enter your feedback' : null,
+                    validator: (value) => Validators.message(value),
+                    maxLength: 1000,
                   ),
                   const SizedBox(height: 20),
                   _isLoading

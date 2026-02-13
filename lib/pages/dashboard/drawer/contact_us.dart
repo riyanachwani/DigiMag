@@ -1,7 +1,7 @@
-import 'dart:convert';
 import 'dart:developer';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+import 'package:digimag/utils/services/email_service.dart';
+import 'package:digimag/utils/validators.dart';
 import 'package:digimag/utils/services/user_services.dart';
 
 class ContactUsPage extends StatefulWidget {
@@ -30,6 +30,7 @@ class _ContactUsPageState extends State<ContactUsPage> {
   Future<void> _loadUserInfo() async {
     try {
       Map<String, String?> userInfo = await _userService.getUserInfo();
+      if (!mounted) return;
       setState(() {
         _nameController.text = userInfo['Name'] ?? '';
         _emailController.text = userInfo['Email'] ?? '';
@@ -44,40 +45,18 @@ class _ContactUsPageState extends State<ContactUsPage> {
 
     setState(() => _isLoading = true);
 
-    const serviceId = 'service_n1l8wdg';
-    const templateId = 'template_cujdsxg';
-    const userId = 'nPK05NiIdmRfWb5tF';
-    const emailEndpoint = 'https://api.emailjs.com/api/v1.0/email/send';
-
-    final emailData = {
-      'service_id': serviceId,
-      'template_id': templateId,
-      'user_id': userId,
-      'template_params': {
-        'user_name': _nameController.text,
-        'user_email': _emailController.text,
-        'user_message': _messageController.text,
-        'to_email': 'riyanachwani220@gmail.com'
-      },
-    };
-
-    try {
-      final response = await http.post(
-        Uri.parse(emailEndpoint),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(emailData),
-      );
-
-      if (response.statusCode == 200) {
-        _showSnackBar('Email sent successfully! 📧');
-        _clearForm();
-      } else {
-        _showSnackBar('Failed to send email. Please try again.');
-      }
-    } catch (e) {
-      _showSnackBar('An error occurred: $e');
-    } finally {
-      setState(() => _isLoading = false);
+    final error = await EmailService().send(EmailService.contactTemplate, {
+      'user_name': _nameController.text.trim(),
+      'user_email': _emailController.text.trim(),
+      'user_message': _messageController.text.trim(),
+    });
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+    if (error == null) {
+      _showSnackBar('Thanks! Your message has been sent.');
+      _clearForm();
+    } else {
+      _showSnackBar(error);
     }
   }
 
@@ -135,8 +114,7 @@ class _ContactUsPageState extends State<ContactUsPage> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    validator: (value) =>
-                        value!.isEmpty ? 'Please enter your name' : null,
+                    validator: Validators.name,
                   ),
                   const SizedBox(height: 20),
                   TextFormField(
@@ -147,13 +125,8 @@ class _ContactUsPageState extends State<ContactUsPage> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    validator: (value) {
-                      if (value!.isEmpty) return 'Please enter your email';
-                      if (!RegExp(r'\S+@\S+\.\S+').hasMatch(value)) {
-                        return 'Please enter a valid email';
-                      }
-                      return null;
-                    },
+                    validator: Validators.email,
+                    keyboardType: TextInputType.emailAddress,
                   ),
                   const SizedBox(height: 20),
                   TextFormField(
@@ -165,8 +138,8 @@ class _ContactUsPageState extends State<ContactUsPage> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    validator: (value) =>
-                        value!.isEmpty ? 'Please enter your message' : null,
+                    validator: (value) => Validators.message(value),
+                    maxLength: 1000,
                   ),
                   const SizedBox(height: 20),
                   _isLoading
