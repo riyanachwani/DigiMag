@@ -1,20 +1,32 @@
 import 'dart:developer';
 
-import 'package:digimag/utils/services/api_services.dart';
-import 'package:digimag/utils/providers/bookmark_provider.dart';
-import 'package:digimag/utils/providers/category_provider.dart'; // Import CategoryProvider
-import 'package:digimag/utils/date_utils.dart';
-import 'package:digimag/pages/dashboard/dashboard/news_detail.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'package:digimag/utils/date_utils.dart';
+import 'package:digimag/utils/providers/category_provider.dart';
+import 'package:digimag/utils/services/api_services.dart';
+import 'package:digimag/widgets/article_cards.dart';
+import 'package:digimag/widgets/masthead.dart';
+import 'package:digimag/widgets/state_message.dart';
+import 'package:digimag/widgets/themes.dart';
+
+/// "Today": the reader's front page, built from the sections they follow.
 class HomePage extends StatefulWidget {
+  const HomePage({super.key, this.api, this.onBrowseSections});
+
+  final ApiService? api;
+
+  /// Opens the Sections tab from the empty state.
+  final VoidCallback? onBrowseSections;
+
   @override
-  _HomePageState createState() => _HomePageState();
+  State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
+  late final ApiService _api = widget.api ?? ApiService();
   Future<List<Article>>? _articlesFuture;
   List<String> _loadedFor = const [];
 
@@ -24,11 +36,11 @@ class _HomePageState extends State<HomePage> {
     final sorted = [...favorites]..sort();
     if (_articlesFuture != null && listEquals(sorted, _loadedFor)) return;
     _loadedFor = sorted;
-    _articlesFuture = _fetchFavoriteCategoryArticles(sorted);
+    _articlesFuture = _fetch(sorted);
   }
 
   Future<void> _refresh() async {
-    final future = _fetchFavoriteCategoryArticles(_loadedFor);
+    final future = _fetch(_loadedFor);
     setState(() => _articlesFuture = future);
     try {
       await future;
@@ -37,209 +49,118 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  Future<List<Article>> _fetchFavoriteCategoryArticles(
-      List<String> favoriteCategories) async {
-    if (favoriteCategories.isEmpty) return [];
-    log('Loading feed for ${favoriteCategories.length} sections');
-    return ApiService().getArticlesByCategories(favoriteCategories);
-  }
-
-  Future<void> _toggleBookmark(Article article) async {
-    final saved =
-        await context.read<BookmarkProvider>().toggleBookmark(article);
-    if (!mounted || saved != null) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Could not update your bookmarks. Please try again.')));
+  Future<List<Article>> _fetch(List<String> sections) async {
+    if (sections.isEmpty) return [];
+    log('Loading feed for ${sections.length} sections');
+    return _api.getArticlesByCategories(sections);
   }
 
   @override
   Widget build(BuildContext context) {
-    // 🔄 Listen for changes in favorite categories in real-time
     final categories = context.watch<CategoryProvider>();
     if (!categories.hasLoaded && categories.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
     _syncFeed(categories.likedCategories.toList());
 
-    return Scaffold(
-      body: FutureBuilder<List<Article>>(
-        future: _articlesFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          } else if (snapshot.hasError) {
-            final message = snapshot.error is ApiException
+    return FutureBuilder<List<Article>>(
+      future: _articlesFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return StateMessage(
+            icon: Icons.wifi_off_rounded,
+            title: 'The news didn\'t load',
+            message: snapshot.error is ApiException
                 ? snapshot.error.toString()
-                : 'Something went wrong while loading the news.';
-            return _message(message, action: 'Try again', onPressed: _refresh);
-          } else if (_loadedFor.isEmpty) {
-            return _message(
-                'Follow a few sections in Categories to build your feed.');
-          } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
-            return _message('No new stories in your sections right now.',
-                action: 'Refresh', onPressed: _refresh);
-          }
+                : 'Something went wrong while loading the news.',
+            actionLabel: 'Try again',
+            onAction: _refresh,
+          );
+        }
+        if (_loadedFor.isEmpty) {
+          return StateMessage(
+            icon: Icons.auto_stories_outlined,
+            title: 'Build your front page',
+            message: 'Follow a few sections and their latest stories '
+                'will appear here.',
+            actionLabel: 'Choose sections',
+            onAction: widget.onBrowseSections,
+          );
+        }
+        final articles = snapshot.data ?? const <Article>[];
+        if (articles.isEmpty) {
+          return StateMessage(
+            icon: Icons.inbox_outlined,
+            title: 'All caught up',
+            message: 'No new stories in your sections right now.',
+            actionLabel: 'Refresh',
+            onAction: _refresh,
+          );
+        }
 
-          // Stories without a photo used to be hidden; they now show with a
-          // placeholder so the feed doesn't silently drop news.
-          final articles = snapshot.data!;
-
-          return Consumer<BookmarkProvider>(
-            builder: (context, bookmarkProvider, child) {
-              return RefreshIndicator(
-                onRefresh: _refresh,
-                child: ListView.builder(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(10),
-                  itemCount: articles.length,
-                  itemBuilder: (context, index) {
-                    final article = articles[index];
-                    final isBookmarked = bookmarkProvider.isBookmarked(article);
-
-                    return InkWell(
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => NewsDetailPage(article: article),
-                        ),
-                      ),
-                      child: Card(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        elevation: 3,
-                        margin: const EdgeInsets.symmetric(
-                            vertical: 8, horizontal: 10),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            ClipRRect(
-                              borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(12)),
-                              child: Image.network(
-                                article.image ?? '',
-                                width: double.infinity,
-                                height: 200,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) {
-                                  return Image.asset('assets/images/news.png',
-                                      height: 200, fit: BoxFit.cover);
-                                },
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.all(10),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    article.title,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleLarge
-                                        ?.copyWith(
-                                          fontFamily: "RosebayRegular",
-                                          fontSize: 20.0,
-                                          fontWeight: FontWeight.bold,
-                                          color: Theme.of(context)
-                                              .textTheme
-                                              .bodyLarge
-                                              ?.color,
-                                        ),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 5),
-                                  Text(
-                                    article.description,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(
-                                          fontSize: 14.0,
-                                          color: Theme.of(context)
-                                              .textTheme
-                                              .bodyMedium
-                                              ?.color,
-                                        ),
-                                    maxLines: 3,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        "The Guardian",
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall
-                                            ?.copyWith(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                      ),
-                                      Row(
-                                        children: [
-                                          Text(
-                                            DateText.short(article.published),
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodySmall
-                                                ?.copyWith(
-                                                  fontSize: 12,
-                                                  color: Colors.grey,
-                                                ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          GestureDetector(
-                                            onTap: () =>
-                                                _toggleBookmark(article),
-                                            child: Icon(
-                                              isBookmarked
-                                                  ? Icons.bookmark
-                                                  : Icons.bookmark_border,
-                                              color: isBookmarked
-                                                  ? Colors.blue
-                                                  : Colors.grey,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
+        return RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: 24),
+            itemCount: articles.length + 1,
+            itemBuilder: (context, index) {
+              if (index == 0) {
+                return _DateLine(sections: _loadedFor.length);
+              }
+              if (index == 1) return LeadStoryCard(article: articles.first);
+              final i = index - 1;
+              if (i == 1) {
+                return Column(
+                  children: [
+                    const SectionHeading('Latest from your sections'),
+                    StoryTile(article: articles[i]),
+                  ],
+                );
+              }
+              return StoryTile(
+                article: articles[i],
+                showDivider: i < articles.length - 1,
               );
             },
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
+}
 
-  Widget _message(String text, {String? action, VoidCallback? onPressed}) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(text, textAlign: TextAlign.center),
-            if (action != null) ...[
-              const SizedBox(height: 12),
-              OutlinedButton(onPressed: onPressed, child: Text(action)),
-            ],
-          ],
-        ),
+class _DateLine extends StatelessWidget {
+  const _DateLine({required this.sections});
+
+  final int sections;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = NewsPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            DateText.long(DateTime.now()),
+            style: TextStyle(fontSize: 13, color: palette.muted),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Your briefing',
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
+          const SizedBox(height: 6),
+          Kicker(
+            'From ${sections == 1 ? '1 section' : '$sections sections'} you follow',
+            showRule: true,
+          ),
+        ],
       ),
     );
   }
