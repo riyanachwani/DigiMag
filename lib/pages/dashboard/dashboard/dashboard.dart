@@ -1,24 +1,27 @@
 import 'package:flutter/material.dart';
-import 'package:curved_navigation_bar/curved_navigation_bar.dart';
+import 'package:provider/provider.dart';
+
+import 'package:digimag/main.dart';
 import 'package:digimag/pages/dashboard/dashboard/categories.dart';
 import 'package:digimag/pages/dashboard/dashboard/home.dart';
 import 'package:digimag/pages/dashboard/dashboard/search.dart';
 import 'package:digimag/pages/dashboard/drawer/drawer.dart';
-import 'package:provider/provider.dart';
-import 'package:digimag/main.dart';
 import 'package:digimag/utils/providers/bookmark_provider.dart';
 import 'package:digimag/utils/providers/category_provider.dart';
+import 'package:digimag/widgets/masthead.dart';
+import 'package:digimag/widgets/themes.dart';
 
 class DashboardPage extends StatefulWidget {
-  const DashboardPage({super.key});
+  const DashboardPage({super.key, this.initialPage = 0});
+
+  final int initialPage;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
 }
 
 class _DashboardPageState extends State<DashboardPage> {
-  int _page = 0; // Track the selected page
-  final GlobalKey<CurvedNavigationBarState> _bottomNavigationKey = GlobalKey();
+  late int _page = widget.initialPage;
 
   @override
   void initState() {
@@ -34,87 +37,57 @@ class _DashboardPageState extends State<DashboardPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<ThemeModel>(
-      builder: (context, themeModel, child) {
-        final isDarkMode = themeModel.isDark(context);
+    final themeModel = context.watch<ThemeModel>();
+    final isDark = themeModel.isDark(context);
+    final palette = NewsPalette.of(context);
 
-        // This ensures the text color changes based on the theme
-        final textStyle = isDarkMode
-            ? Theme.of(context)
-                .textTheme
-                .bodyMedium!
-                .copyWith(color: Colors.white)
-            : Theme.of(context)
-                .textTheme
-                .bodyMedium!
-                .copyWith(color: Colors.black);
-
-        Color _getButtonBackgroundColor() {
-          return isDarkMode
-              ? const Color.fromARGB(255, 94, 91, 91)
-              : Colors.white;
-        }
-
-        final items = [
-          Icon(Icons.home,
-              size: 30, color: isDarkMode ? Colors.white : Colors.black),
-          Icon(Icons.search,
-              size: 30, color: isDarkMode ? Colors.white : Colors.black),
-          Icon(Icons.category_rounded,
-              size: 30, color: isDarkMode ? Colors.white : Colors.black),
-        ];
-
-        return Scaffold(
-          appBar: AppBar(
-            centerTitle: true,
-            title: Text(
-              "DigiMag",
-              style: TextStyle(
-                  fontFamily: 'RosebayRegular',
-                  color: isDarkMode ? Colors.white : Colors.black),
-            ),
-            actions: [
-              IconButton(
-                onPressed: () {
-                  themeModel.toggleTheme(context); // Switch theme when tapped
-                },
-                icon: Icon(
-                  !themeModel.isDark(context)
-                      ? Icons.dark_mode
-                      : Icons.light_mode,
-                ),
-              ),
-            ],
+    return Scaffold(
+      appBar: AppBar(
+        centerTitle: true,
+        title: const Masthead(size: 28),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: palette.rule),
+        ),
+        actions: [
+          IconButton(
+            tooltip: isDark ? 'Switch to light mode' : 'Switch to dark mode',
+            onPressed: () => themeModel.toggleTheme(context),
+            icon: Icon(
+                isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
           ),
-          body: IndexedStack(
-            index: _page,
-            children: [
-              HomePage(), // Home Page widget
-              SearchPage(), // Search Page widget
-              CategoriesPage(), // Categories Page widget
-            ],
+        ],
+      ),
+      drawer: const DrawerPage(),
+      body: IndexedStack(
+        index: _page,
+        children: [
+          HomePage(onBrowseSections: () => setState(() => _page = 2)),
+          const SearchPage(),
+          const CategoriesPage(),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _page,
+        onDestinationSelected: (index) => setState(() => _page = index),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.newspaper_outlined),
+            selectedIcon: Icon(Icons.newspaper),
+            label: 'Today',
           ),
-          extendBody: false,
-          bottomNavigationBar: CurvedNavigationBar(
-            key: _bottomNavigationKey,
-            backgroundColor: Colors.transparent,
-            color: Colors.purple.withOpacity(0.1),
-            buttonBackgroundColor:
-                _getButtonBackgroundColor(), // Adjust based on theme
-            height: 60.0,
-            items: items,
-            onTap: (index) {
-              setState(() {
-                _page = index; // Update the selected page index
-              });
-            },
-            index: _page, // Active page index
-            animationDuration: Duration(milliseconds: 300),
-            animationCurve: Curves.easeInOut,
+          NavigationDestination(
+            icon: Icon(Icons.search_outlined),
+            selectedIcon: Icon(Icons.search),
+            label: 'Search',
           ),
-          drawer: const DrawerPage(), // Drawer widget
-        );
-      },
+          NavigationDestination(
+            icon: Icon(Icons.grid_view_outlined),
+            selectedIcon: Icon(Icons.grid_view_rounded),
+            label: 'Sections',
+          ),
+        ],
+      ),
     );
   }
 }
