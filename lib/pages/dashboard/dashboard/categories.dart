@@ -5,6 +5,9 @@ import 'package:provider/provider.dart';
 
 import 'package:digimag/utils/providers/category_provider.dart';
 import 'package:digimag/utils/services/api_services.dart';
+import 'package:digimag/widgets/masthead.dart';
+import 'package:digimag/widgets/state_message.dart';
+import 'package:digimag/widgets/themes.dart';
 
 class CategoriesPage extends StatefulWidget {
   const CategoriesPage({super.key, this.api});
@@ -70,93 +73,102 @@ class _CategoriesPageState extends State<CategoriesPage> {
     final matching = _matching();
     final liked = matching.where((s) => provider.isLiked(s.id)).toList();
     final others = matching.where((s) => !provider.isLiked(s.id)).toList();
+    final palette = NewsPalette.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          "Categories",
-          style: TextStyle(fontFamily: "RosebayRegular", fontSize: 20),
-        ),
-        automaticallyImplyLeading: false,
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_error!),
-                      const SizedBox(height: 12),
-                      OutlinedButton(
-                          onPressed: _loadSections,
-                          child: const Text('Try again')),
-                    ],
-                  ),
-                )
-              : Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(8.0),
-                      child: TextField(
-                        decoration: const InputDecoration(
-                          prefixIcon: Icon(Icons.search),
-                          hintText: 'Search categories',
-                          border: OutlineInputBorder(),
-                        ),
-                        onChanged: (value) => setState(() => _filter = value),
-                      ),
-                    ),
-                    Expanded(
-                      child: ListView(
-                        children: [
-                          _buildSection('Following', liked),
-                          _buildSection('More sections', others),
-                          if (matching.isEmpty)
-                            const Padding(
-                              padding: EdgeInsets.all(24),
-                              child: Center(
-                                  child:
-                                      Text('No sections match your search.')),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-    );
-  }
+    if (_isLoading) return const Center(child: CircularProgressIndicator());
+    if (_error != null) {
+      return StateMessage(
+        icon: Icons.wifi_off_rounded,
+        title: 'Sections didn\'t load',
+        message: _error,
+        actionLabel: 'Try again',
+        onAction: _loadSections,
+      );
+    }
 
-  Widget _buildSection(String title, List<NewsSection> sections) {
-    if (sections.isEmpty) return const SizedBox.shrink();
-    final provider = context.watch<CategoryProvider>();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
       children: [
         Padding(
-          padding: const EdgeInsets.all(10.0),
-          child: Text(title,
-              style:
-                  const TextStyle(fontFamily: "RosebayRegular", fontSize: 18)),
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+          child: Text('Sections',
+              style: Theme.of(context).textTheme.headlineMedium),
         ),
-        ...sections.map((section) {
-          final isFavorite = provider.isLiked(section.id);
-          return Card(
-            margin: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 15.0),
-            child: ListTile(
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Text(
+            'Follow the sections you want on your front page.',
+            style: TextStyle(color: palette.muted),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+          child: TextField(
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.filter_list_rounded),
+              hintText: 'Find a section',
+            ),
+            onChanged: (value) => setState(() => _filter = value),
+          ),
+        ),
+        if (liked.isNotEmpty) ...[
+          SectionHeading('Following  ·  ${liked.length}'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final section in liked)
+                  InputChip(
+                    label: Text(section.title),
+                    selected: true,
+                    showCheckmark: false,
+                    avatar: Icon(Icons.check_rounded,
+                        size: 16,
+                        color: Theme.of(context).colorScheme.onPrimary),
+                    selectedColor: palette.accent,
+                    labelStyle: TextStyle(
+                      color: Theme.of(context).colorScheme.onPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    deleteIcon: Icon(Icons.close_rounded,
+                        size: 16,
+                        color: Theme.of(context).colorScheme.onPrimary),
+                    deleteButtonTooltipMessage: 'Unfollow',
+                    onDeleted: () => _toggle(section),
+                    onPressed: () => _toggle(section),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        if (others.isNotEmpty) ...[
+          SectionHeading(liked.isEmpty ? 'All sections' : 'More sections'),
+          for (final section in others)
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
               title: Text(section.title,
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
-              trailing: IconButton(
-                tooltip: isFavorite ? 'Unfollow' : 'Follow',
-                icon: Icon(
-                  isFavorite ? Icons.favorite : Icons.favorite_border,
-                  color: isFavorite ? Colors.red : Colors.grey,
-                ),
+                  style: Theme.of(context).textTheme.titleMedium),
+              trailing: OutlinedButton.icon(
                 onPressed: () => _toggle(section),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Follow'),
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                ),
               ),
             ),
-          );
-        }),
+        ],
+        if (matching.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 40),
+            child: StateMessage(
+              icon: Icons.search_off_rounded,
+              title: 'No sections match',
+              message: 'Try a shorter word.',
+            ),
+          ),
       ],
     );
   }
