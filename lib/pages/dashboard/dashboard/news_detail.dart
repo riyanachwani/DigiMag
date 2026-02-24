@@ -1,30 +1,25 @@
-import 'package:digimag/utils/date_utils.dart';
 import 'package:flutter/material.dart';
-import 'package:digimag/utils/services/api_services.dart';
-import 'package:digimag/utils/providers/bookmark_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-class NewsDetailPage extends StatefulWidget {
-  final Article article;
+import 'package:digimag/utils/date_utils.dart';
+import 'package:digimag/utils/providers/bookmark_provider.dart';
+import 'package:digimag/utils/services/api_services.dart';
+import 'package:digimag/widgets/article_cards.dart';
+import 'package:digimag/widgets/article_image.dart';
+import 'package:digimag/widgets/masthead.dart';
+import 'package:digimag/widgets/themes.dart';
 
-  const NewsDetailPage({Key? key, required this.article}) : super(key: key);
+class NewsDetailPage extends StatefulWidget {
+  const NewsDetailPage({super.key, required this.article});
+
+  final Article article;
 
   @override
   State<NewsDetailPage> createState() => _NewsDetailPageState();
 }
 
 class _NewsDetailPageState extends State<NewsDetailPage> {
-  Future<void> _toggleBookmark() async {
-    final saved =
-        await context.read<BookmarkProvider>().toggleBookmark(widget.article);
-    if (!mounted || saved == null) {
-      _showMessage('Could not update your bookmarks. Please try again.');
-      return;
-    }
-    _showMessage(saved ? 'Saved to bookmarks' : 'Removed from bookmarks');
-  }
-
   void _showMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -49,88 +44,144 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isBookmarked =
-        context.watch<BookmarkProvider>().isBookmarked(widget.article);
+    final article = widget.article;
+    final theme = Theme.of(context);
+    final palette = NewsPalette.of(context);
+    final saved = context.watch<BookmarkProvider>().isBookmarked(article);
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.article.title,
-            maxLines: 1, overflow: TextOverflow.ellipsis),
-        actions: [
-          IconButton(
-            onPressed: _toggleBookmark,
-            tooltip: isBookmarked ? 'Remove bookmark' : 'Save bookmark',
-            icon: Icon(
-              isBookmarked ? Icons.bookmark : Icons.bookmark_border,
+      body: CustomScrollView(
+        slivers: [
+          SliverAppBar(
+            pinned: true,
+            expandedHeight: 280,
+            leading: const _RoundAction(child: BackButton()),
+            actions: [
+              _RoundAction(
+                child: IconButton(
+                  tooltip: saved ? 'Remove bookmark' : 'Save for later',
+                  onPressed: () => toggleSaved(context, article),
+                  icon: Icon(saved
+                      ? Icons.bookmark_rounded
+                      : Icons.bookmark_border_rounded),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
+            flexibleSpace: FlexibleSpaceBar(
+              background: ArticleImage(url: article.image, monogramSize: 96),
             ),
           ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            widget.article.hasImage
-                ? Image.network(
-                    widget.article.image!,
-                    width: double.infinity,
-                    height: 250,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Image.asset(
-                      'assets/images/news.png',
-                      width: double.infinity,
-                      height: 250,
-                      fit: BoxFit.cover,
-                    ),
-                  )
-                : Image.asset(
-                    'assets/images/news.png',
-                    width: double.infinity,
-                    height: 250,
-                    fit: BoxFit.cover,
-                  ),
-            Padding(
-              padding: const EdgeInsets.all(16.0),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 22, 22, 40),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (article.section.isNotEmpty)
+                    Kicker(article.section, showRule: true),
+                  const SizedBox(height: 12),
                   Text(
-                    widget.article.title,
-                    style: const TextStyle(
-                        fontSize: 24, fontWeight: FontWeight.bold),
+                    article.title,
+                    style: theme.textTheme.headlineMedium
+                        ?.copyWith(fontSize: 30, height: 1.18),
                   ),
+                  if (article.description.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Text(
+                      article.description,
+                      style: TextStyle(
+                        fontFamily: AppFonts.serif,
+                        fontStyle: FontStyle.italic,
+                        fontSize: 18,
+                        height: 1.5,
+                        color: palette.muted,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  const Divider(),
                   const SizedBox(height: 10),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        "The Guardian",
-                        style: TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w500),
+                      CircleAvatar(
+                        radius: 18,
+                        backgroundColor: palette.sunken,
+                        child: Text('G',
+                            style: TextStyle(
+                                fontFamily: AppFonts.masthead,
+                                fontSize: 18,
+                                color: theme.colorScheme.onSurface)),
                       ),
-                      Text(
-                        DateText.short(widget.article.published),
-                        style:
-                            const TextStyle(fontSize: 14, color: Colors.grey),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('The Guardian',
+                                style: theme.textTheme.titleSmall),
+                            Text(
+                              article.published == null
+                                  ? 'Date not given'
+                                  : DateText.long(article.published!),
+                              style:
+                                  TextStyle(fontSize: 13, color: palette.muted),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 10),
+                  const Divider(),
+                  const SizedBox(height: 22),
                   Text(
-                    widget.article.description,
-                    style: const TextStyle(fontSize: 16),
+                    'This is a summary. The full story, with photos and '
+                    'updates, is on The Guardian\'s website.',
+                    style: TextStyle(color: palette.muted, height: 1.5),
                   ),
-                  const SizedBox(height: 20),
-                  Center(
-                    child: ElevatedButton(
-                      onPressed: _launchURL,
-                      child: const Text("Read Full Article"),
-                    ),
+                  const SizedBox(height: 18),
+                  FilledButton.icon(
+                    onPressed: _launchURL,
+                    icon: const Icon(Icons.open_in_new_rounded, size: 20),
+                    label: const Text('Read the full story'),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () => toggleSaved(context, article),
+                    style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(50)),
+                    icon: Icon(saved
+                        ? Icons.bookmark_rounded
+                        : Icons.bookmark_add_outlined),
+                    label: Text(saved ? 'Saved' : 'Save for later'),
                   ),
                 ],
               ),
             ),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Keeps the app bar buttons readable on top of a photo.
+class _RoundAction extends StatelessWidget {
+  const _RoundAction({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(6),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.85),
+          shape: BoxShape.circle,
         ),
+        child: child,
       ),
     );
   }
