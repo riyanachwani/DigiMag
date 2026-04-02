@@ -1,139 +1,94 @@
-import 'package:digimag/pages/dashboard/dashboard/news_detail.dart';
-import 'package:digimag/utils/providers/bookmark_provider.dart';
-import 'package:digimag/utils/services/api_services.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import 'package:digimag/utils/providers/bookmark_provider.dart';
+import 'package:digimag/utils/services/api_services.dart';
+import 'package:digimag/widgets/article_cards.dart';
+import 'package:digimag/widgets/state_message.dart';
+import 'package:digimag/widgets/themes.dart';
 
 class BookmarksPage extends StatefulWidget {
   const BookmarksPage({super.key});
 
   @override
-  _BookmarksPageState createState() => _BookmarksPageState();
+  State<BookmarksPage> createState() => _BookmarksPageState();
 }
 
 class _BookmarksPageState extends State<BookmarksPage> {
   @override
   void initState() {
     super.initState();
-    // Load bookmarks when the page is initialized
-    Future.microtask(() =>
-        Provider.of<BookmarkProvider>(context, listen: false).loadBookmarks());
+    Future.microtask(() {
+      if (mounted) context.read<BookmarkProvider>().loadBookmarks();
+    });
   }
 
-  Future<void> _removeBookmark(Article article) async {
-    final provider = Provider.of<BookmarkProvider>(context, listen: false);
+  Future<bool> _remove(Article article) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final provider = context.read<BookmarkProvider>();
     final saved = await provider.toggleBookmark(article);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(saved == null
-          ? 'Could not remove the bookmark. Please try again.'
-          : 'Removed from bookmarks'),
-    ));
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(saved == null
+            ? 'Could not remove the bookmark. Please try again.'
+            : 'Removed from your bookmarks'),
+        action: saved == false
+            ? SnackBarAction(
+                label: 'Undo',
+                onPressed: () => provider.toggleBookmark(article),
+              )
+            : null,
+      ));
+    return saved == false;
   }
 
   @override
   Widget build(BuildContext context) {
+    final bookmarks = context.watch<BookmarkProvider>().bookmarks;
+    final palette = NewsPalette.of(context);
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("Bookmarks"),
-        centerTitle: true,
-      ),
-      body: Consumer<BookmarkProvider>(
-        builder: (context, bookmarkProvider, child) {
-          final bookmarks = bookmarkProvider.bookmarks;
-
-          if (bookmarks.isEmpty) {
-            return const Center(child: Text('No bookmarks available.'));
-          }
-
-          return ListView.builder(
-            padding: const EdgeInsets.all(10),
-            itemCount: bookmarks.length,
-            itemBuilder: (context, index) {
-              final article = bookmarks[index];
-
-              return GestureDetector(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => NewsDetailPage(
-                        article: article,
-                      ),
+      appBar: AppBar(title: const Text('Saved stories')),
+      body: bookmarks.isEmpty
+          ? const StateMessage(
+              icon: Icons.bookmark_border_rounded,
+              title: 'Nothing saved yet',
+              message: 'Tap the bookmark on any story to keep it here '
+                  'for later.',
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.only(bottom: 24),
+              itemCount: bookmarks.length + 1,
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                    child: Text(
+                      '${bookmarks.length} saved  ·  swipe left to remove',
+                      style: TextStyle(fontSize: 13, color: palette.muted),
                     ),
                   );
-                },
-                child: Card(
-                  margin:
-                      const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                }
+                final article = bookmarks[index - 1];
+                return Dismissible(
+                  key: ValueKey(article.bookmarkKey),
+                  direction: DismissDirection.endToStart,
+                  confirmDismiss: (_) => _remove(article),
+                  background: Container(
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.only(right: 24),
+                    color: Theme.of(context).colorScheme.errorContainer,
+                    child: Icon(Icons.delete_outline_rounded,
+                        color: Theme.of(context).colorScheme.onErrorContainer),
                   ),
-                  elevation: 3,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (article.image != null && article.image!.isNotEmpty)
-                        ClipRRect(
-                          borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(12)),
-                          child: Image.network(
-                            article.image!,
-                            width: double.infinity,
-                            height: 200,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) {
-                              return Image.asset('assets/images/news.png',
-                                  height: 200, fit: BoxFit.cover);
-                            },
-                          ),
-                        ),
-                      Padding(
-                        padding: const EdgeInsets.all(10),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              article.title,
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 5),
-                            Text(
-                              article.description,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                color: Colors.grey,
-                              ),
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 10),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: IconButton(
-                                icon: const Icon(
-                                  Icons.delete,
-                                  color: Colors.red,
-                                ),
-                                onPressed: () => _removeBookmark(article),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                  child: StoryTile(
+                    article: article,
+                    showDivider: index < bookmarks.length,
                   ),
-                ),
-              );
-            },
-          );
-        },
-      ),
+                );
+              },
+            ),
     );
   }
 }
