@@ -175,7 +175,9 @@ class MyTheme {
       displayColor: scheme.onSurface,
     );
     TextStyle? serif(TextStyle? style, double height) => style?.copyWith(
-        fontFamily: AppFonts.serif, fontWeight: FontWeight.w700, height: height);
+        fontFamily: AppFonts.serif,
+        fontWeight: FontWeight.w700,
+        height: height);
     final textTheme = text.copyWith(
       displaySmall: serif(text.displaySmall, 1.15),
       headlineMedium: serif(text.headlineMedium, 1.2),
@@ -311,8 +313,7 @@ class MyTheme {
         backgroundColor: scheme.inverseSurface,
         contentTextStyle: TextStyle(
             fontFamily: AppFonts.sans, color: scheme.onInverseSurface),
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: scheme.primary),
       listTileTheme: ListTileThemeData(

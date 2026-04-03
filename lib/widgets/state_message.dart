@@ -41,8 +41,7 @@ class StateMessage extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             Text(title,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleLarge),
+                textAlign: TextAlign.center, style: theme.textTheme.titleLarge),
             if (message != null) ...[
               const SizedBox(height: 8),
               Text(message!,

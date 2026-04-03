@@ -180,8 +180,8 @@ class _SearchPageState extends State<SearchPage> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
-          child: Text('Search',
-              style: Theme.of(context).textTheme.headlineMedium),
+          child:
+              Text('Search', style: Theme.of(context).textTheme.headlineMedium),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),

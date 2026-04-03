@@ -116,8 +116,8 @@ class LeadStoryCard extends StatelessWidget {
                       article.title,
                       maxLines: 4,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.headlineSmall
-                          ?.copyWith(fontSize: 24),
+                      style:
+                          theme.textTheme.headlineSmall?.copyWith(fontSize: 24),
                     ),
                     if (article.description.isNotEmpty) ...[
                       const SizedBox(height: 8),
