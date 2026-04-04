@@ -7,17 +7,21 @@ import 'package:digimag/utils/services/user_services.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 import 'package:digimag/utils/routes/routes.dart';
+import 'package:digimag/widgets/masthead.dart';
+import 'package:digimag/widgets/themes.dart';
 
 class DrawerPage extends StatefulWidget {
-  const DrawerPage({Key? key}) : super(key: key);
+  const DrawerPage({super.key, this.userService});
+
+  final UserService? userService;
 
   @override
-  _DrawerPageState createState() => _DrawerPageState();
+  State<DrawerPage> createState() => _DrawerPageState();
 }
 
 class _DrawerPageState extends State<DrawerPage> {
   Map<String, String?> _userInfo = {
-    'Name': 'Loading...',
+    'Name': '',
     'Email': '',
   };
 
@@ -29,7 +33,8 @@ class _DrawerPageState extends State<DrawerPage> {
 
   Future<void> _loadUserInfo() async {
     try {
-      final userInfo = await UserService().getUserInfo();
+      final userInfo =
+          await (widget.userService ?? UserService()).getUserInfo();
       if (!mounted) return;
       setState(() {
         _userInfo = userInfo;
@@ -44,6 +49,25 @@ class _DrawerPageState extends State<DrawerPage> {
   }
 
   Future<void> _logout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Sign out of DigiMag?'),
+        content: const Text(
+            'Your sections and saved stories stay with your account.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Sign out'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     final categories = context.read<CategoryProvider>();
     final bookmarks = context.read<BookmarkProvider>();
     await AuthService().signOut();
@@ -55,82 +79,132 @@ class _DrawerPageState extends State<DrawerPage> {
     }
   }
 
+  /// Closes the drawer before opening a page, so it isn't still open when
+  /// the reader comes back.
+  void _open(String route) {
+    Navigator.pop(context);
+    Navigator.pushNamed(context, route);
+  }
+
+  static String _initials(String name) {
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
+    if (parts.isEmpty) return 'D';
+    return parts.take(2).map((p) => p.characters.first.toUpperCase()).join();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDarkMode = theme.brightness == Brightness.dark;
+    final palette = NewsPalette.of(context);
+    final name = (_userInfo['Name'] ?? '').trim();
+    final email = (_userInfo['Email'] ?? '').trim();
+    final bookmarkCount = context.watch<BookmarkProvider>().bookmarks.length;
+
+    Widget item(IconData icon, String label, String route, {String? badge}) {
+      return ListTile(
+        leading: Icon(icon, color: palette.muted),
+        title: Text(label, style: theme.textTheme.titleSmall),
+        trailing: badge == null
+            ? null
+            : Text(badge,
+                style: TextStyle(
+                    color: palette.accent, fontWeight: FontWeight.w700)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+        onTap: () => _open(route),
+      );
+    }
 
     return Drawer(
-      child: Container(
-        color: theme.colorScheme.surface,
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: <Widget>[
-            UserAccountsDrawerHeader(
-              accountName: Text(
-                _userInfo['Name'] ?? 'Name', // Correct key access
-                style: TextStyle(
-                  color: isDarkMode ? Colors.white : Colors.black,
-                ),
-              ),
-              accountEmail: Text(
-                _userInfo['Email'] ?? 'Email', // Correct key access
-                style: TextStyle(
-                  color: isDarkMode ? Colors.white : Colors.black,
-                ),
-              ),
+      backgroundColor: theme.colorScheme.surface,
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+              child: const Masthead(size: 30),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 4, 24, 20),
+              child: Text('Stories worth your time',
+                  style: TextStyle(
+                      fontFamily: AppFonts.serif,
+                      fontStyle: FontStyle.italic,
+                      color: palette.muted)),
+            ),
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: Colors.purple.withOpacity(0.1),
+                color: palette.sunken,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 22,
+                    backgroundColor: palette.accent,
+                    child: Text(
+                      _initials(name),
+                      style: TextStyle(
+                          color: theme.colorScheme.onPrimary,
+                          fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(name.isEmpty ? 'DigiMag reader' : name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall),
+                        if (email.isNotEmpty)
+                          Text(email,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 13, color: palette.muted)),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-            ListTile(
-              leading: const Icon(Icons.bookmark),
-              title: const Text('Bookmarks'),
-              onTap: () {
-                Navigator.pushNamed(context, MyRoutes.bookmarksRoute);
-              },
+            const SizedBox(height: 12),
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  item(Icons.bookmark_border_rounded, 'Saved stories',
+                      MyRoutes.bookmarksRoute,
+                      badge: bookmarkCount == 0 ? null : '$bookmarkCount'),
+                  item(Icons.rate_review_outlined, 'Send feedback',
+                      MyRoutes.feedbackRoute),
+                  item(Icons.mail_outline_rounded, 'Contact us',
+                      MyRoutes.contactRoute),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 24),
+                    child: Divider(),
+                  ),
+                  item(Icons.info_outline_rounded, 'About DigiMag',
+                      MyRoutes.aboutRoute),
+                  item(Icons.privacy_tip_outlined, 'Privacy policy',
+                      MyRoutes.privacypolicyRoute),
+                ],
+              ),
             ),
+            const Divider(height: 1),
             ListTile(
-              leading: const Icon(Icons.feedback),
-              title: const Text('Feedback'),
-              onTap: () {
-                Navigator.pushNamed(context, MyRoutes.feedbackRoute);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.info),
-              title: const Text('About Us'),
-              onTap: () {
-                Navigator.pushNamed(context, MyRoutes.aboutRoute);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.privacy_tip),
-              title: const Text('Privacy Policy'),
-              onTap: () {
-                Navigator.pushNamed(context, MyRoutes.privacypolicyRoute);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.contact_mail),
-              title: const Text('Contact Us'),
-              onTap: () {
-                Navigator.pushNamed(context, MyRoutes.contactRoute);
-              },
-            ),
-            // ListTile(
-            //   leading: const Icon(Icons.settings),
-            //   title: const Text('Settings'),
-            //   onTap: () {
-            //     Navigator.pushNamed(context, MyRoutes.settingsRoute);
-            //   },
-            // ),
-            const Divider(), // Adds a divider above the Logout option
-            ListTile(
-              leading: const Icon(Icons.logout),
-              title: const Text('Logout'),
+              leading: Icon(Icons.logout_rounded, color: palette.accent),
+              title: Text('Sign out',
+                  style: theme.textTheme.titleSmall
+                      ?.copyWith(color: palette.accent)),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
               onTap: _logout,
             ),
+            const SizedBox(height: 8),
           ],
         ),
       ),
