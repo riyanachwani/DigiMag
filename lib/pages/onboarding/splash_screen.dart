@@ -1,15 +1,17 @@
-import 'package:digimag/main.dart';
-import 'package:digimag/utils/routes/routes.dart';
-import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:digimag/utils/services/auth_service.dart';
 import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import 'package:digimag/utils/routes/routes.dart';
+import 'package:digimag/utils/services/auth_service.dart';
+import 'package:digimag/widgets/masthead.dart';
+import 'package:digimag/widgets/themes.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  _SplashScreenState createState() => _SplashScreenState();
+  State<SplashScreen> createState() => _SplashScreenState();
 }
 
 class _SplashScreenState extends State<SplashScreen> {
@@ -20,7 +22,7 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _navigateToNextScreen() async {
-    // Show the logo briefly while checking the saved session in parallel.
+    // Show the masthead briefly while checking the saved session in parallel.
     final results = await Future.wait([
       AuthService.hasSession(),
       Future.delayed(const Duration(milliseconds: 1200)),
@@ -37,25 +39,36 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final themeModel = Provider.of<ThemeModel>(context);
-
+    final palette = NewsPalette.of(context);
     return Scaffold(
-      backgroundColor:
-          !themeModel.isDark(context) ? Colors.white : Colors.black,
       body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Image.asset(
-              "assets/images/applogo.png", // Same logo file
-              width: 300,
-              height: 300,
-              color: !themeModel.isDark(context)
-                  ? Colors.black
-                  : Colors.white, // 🟢 Tint logo based on theme
-              colorBlendMode: BlendMode.srcIn, // Apply color tint
-            ),
-          ],
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 700),
+          curve: Curves.easeOut,
+          builder: (context, value, child) => Opacity(
+            opacity: value,
+            child: Transform.translate(
+                offset: Offset(0, 12 * (1 - value)), child: child),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Masthead(size: 56),
+              const SizedBox(height: 12),
+              Container(width: 64, height: 3, color: palette.accent),
+              const SizedBox(height: 12),
+              Text(
+                'Stories worth your time',
+                style: TextStyle(
+                  fontFamily: AppFonts.serif,
+                  fontStyle: FontStyle.italic,
+                  fontSize: 16,
+                  color: palette.muted,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
