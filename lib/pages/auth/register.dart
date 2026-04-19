@@ -1,12 +1,9 @@
-import 'package:digimag/main.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/widgets.dart';
-import 'package:provider/provider.dart';
+
+import 'package:digimag/utils/routes/routes.dart';
 import 'package:digimag/utils/services/auth_service.dart';
 import 'package:digimag/utils/validators.dart';
-import '../../utils/routes/routes.dart';
+import 'package:digimag/widgets/auth_widgets.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -16,8 +13,6 @@ class RegisterPage extends StatefulWidget {
 }
 
 class _RegisterPageState extends State<RegisterPage> {
-  bool _isPasswordVisible = false;
-  bool isEmail = true;
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _nameController = TextEditingController();
@@ -80,298 +75,67 @@ class _RegisterPageState extends State<RegisterPage> {
 
   @override
   Widget build(BuildContext context) {
-    Size size = MediaQuery.of(context).size;
-    final themeModel = Provider.of<ThemeModel>(context);
-
-    return Scaffold(
-      appBar: AppBar(
-        centerTitle: true,
-        title: Text(
-          "DigiMag",
-          style: TextStyle(fontFamily: 'RosebayRegular'),
-        ),
-        actions: [
-          IconButton(
-            onPressed: () {
-              themeModel.toggleTheme(context);
-            },
-            icon: Icon(
-              !themeModel.isDark(context) ? Icons.dark_mode : Icons.light_mode,
-            ),
-          )
-        ],
-      ),
-      body: SingleChildScrollView(
-        child: Container(
-          padding: EdgeInsets.symmetric(horizontal: 10, vertical: 25),
-          decoration: BoxDecoration(
-            gradient: !themeModel.isDark(context)
-                ? LinearGradient(
-                    colors: [Color.fromARGB(125, 209, 191, 239), Colors.white],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  )
-                : LinearGradient(
-                    colors: [Color.fromARGB(122, 118, 104, 141), Colors.black],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
+    return AuthScaffold(
+      kicker: 'Join DigiMag',
+      title: 'Create your account',
+      subtitle: 'Free, and it keeps your sections and saved stories in sync.',
+      children: [
+        Form(
+          key: _formKey,
+          child: AutofillGroup(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextFormField(
+                  controller: _nameController,
+                  validator: Validators.name,
+                  textCapitalization: TextCapitalization.words,
+                  autofillHints: const [AutofillHints.name],
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(
+                    labelText: 'Your name',
+                    prefixIcon: Icon(Icons.person_outline_rounded),
                   ),
-          ),
-          child: SafeArea(
-            child: Form(
-              key: _formKey,
-              child: Column(
-                children: [
-                  Text(
-                    "Welcome to DigiMag",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 30,
-                      height: 1.2,
-                    ),
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _emailController,
+                  validator: Validators.email,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(
+                    labelText: 'Email',
+                    prefixIcon: Icon(Icons.mail_outline_rounded),
                   ),
-                  SizedBox(height: 10),
-                  Text(
-                    "Your go-to source for the latest news and articles from around the world.",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontWeight: FontWeight.normal,
-                      fontSize: 18,
-                      color: Color.fromARGB(255, 182, 180, 180),
-                      height: 1.5,
-                    ),
-                  ),
-                  SizedBox(height: size.height * 0.04),
-                  myTextField("Enter Name", _nameController),
-                  myTextField("Enter Email", _emailController,
-                      isEmail: isEmail),
-                  myPasswordField("Enter Password"),
-                  SizedBox(height: size.height * 0.04),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 10),
-                    child: Container(
-                      height: size.height * 0.08,
-                      width: size.width,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(15),
-                        color: Color.fromARGB(255, 217, 205, 237),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black12.withOpacity(0.05),
-                            spreadRadius: 1,
-                            blurRadius: 1,
-                            offset: Offset(0, -1),
-                          ),
-                        ],
-                      ),
-                      child: InkWell(
-                        onTap: _isBusy ? null : () => moveToDashboard(context),
-                        borderRadius: BorderRadius.circular(15),
-                        splashColor: Colors.black,
-                        highlightColor: Colors.black,
-                        child: Container(
-                          height: double.infinity,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(15),
-                          ),
-                          child: Center(
-                            child: _isBusy
-                                ? const SizedBox(
-                                    width: 24,
-                                    height: 24,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2.5),
-                                  )
-                                : Text(
-                                    "Register",
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 20,
-                                      color: Colors.black,
-                                    ),
-                                  ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: size.height * 0.04),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        height: 2,
-                        width: size.width * 0.2,
-                        color: Colors.black,
-                      ),
-                      SizedBox(width: 10),
-                      Text(
-                        "Or continue with",
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey,
-                          fontSize: 16,
-                        ),
-                      ),
-                      SizedBox(width: 10),
-                      Container(
-                        height: 2,
-                        width: size.width * 0.2,
-                        color: Colors.black,
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: size.height * 0.04),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 10),
-                    child: GestureDetector(
-                      onTap: () {
-                        googleRegister();
-                      },
-                      child: Container(
-                        height: size.height * 0.08,
-                        width: size.width,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(15),
-                          color: Colors.white,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black12.withOpacity(0.05),
-                              spreadRadius: 1,
-                              blurRadius: 1,
-                              offset: Offset(0, -1),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Image.asset(
-                              "assets/images/google.png",
-                              height: 30,
-                              width: 30,
-                            ),
-                            SizedBox(width: 10),
-                            Text(
-                              "Sign In with Google",
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 20,
-                                color: Colors.black,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: size.height * 0.03),
-                  Align(
-                    alignment: Alignment.center,
-                    child: RichText(
-                      text: TextSpan(
-                        text: "Already have an account? ",
-                        style: TextStyle(
-                          color: Colors.grey,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
-                        children: [
-                          TextSpan(
-                            text: "Sign in ",
-                            style: TextStyle(
-                              color: Colors.purple,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                            ),
-                            recognizer: TapGestureRecognizer()
-                              ..onTap = () {
-                                Navigator.pushReplacementNamed(
-                                  context,
-                                  MyRoutes.signinRoute,
-                                );
-                              },
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 14),
+                PasswordField(
+                  controller: _passwordController,
+                  validator: Validators.newPassword,
+                  isNewPassword: true,
+                  helperText: 'At least 8 characters, with letters and numbers',
+                  onSubmitted: (_) => moveToDashboard(context),
+                ),
+              ],
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Container myTextField(String hintText, TextEditingController controller,
-      {bool isEmail = false}) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      child: TextFormField(
-        controller: controller,
-        validator: isEmail ? Validators.email : Validators.name,
-        keyboardType: isEmail ? TextInputType.emailAddress : TextInputType.name,
-        textCapitalization:
-            isEmail ? TextCapitalization.none : TextCapitalization.words,
-        autofillHints: [isEmail ? AutofillHints.email : AutofillHints.name],
-        textInputAction: TextInputAction.next,
-        decoration: InputDecoration(
-          contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 22),
-          fillColor: Colors.white,
-          filled: true,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(15),
-            borderSide: BorderSide.none,
-          ),
-          hintText: hintText,
-          hintStyle: TextStyle(
-            color: Colors.black,
-            fontSize: 19,
-          ),
+        const SizedBox(height: 24),
+        BusyButton(
+          label: 'Create account',
+          busy: _isBusy,
+          onPressed: () => moveToDashboard(context),
         ),
-      ),
-    );
-  }
-
-  Container myPasswordField(String hintText) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      child: TextFormField(
-        controller: _passwordController,
-        obscureText: !_isPasswordVisible,
-        validator: Validators.newPassword,
-        autofillHints: const [AutofillHints.newPassword],
-        textInputAction: TextInputAction.done,
-        onFieldSubmitted: (_) => moveToDashboard(context),
-        decoration: InputDecoration(
-          contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 22),
-          fillColor: Colors.white,
-          filled: true,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(15),
-            borderSide: BorderSide.none,
-          ),
-          hintText: hintText,
-          hintStyle: TextStyle(
-            color: Colors.black,
-            fontSize: 19,
-          ),
-          suffixIcon: IconButton(
-            icon: Icon(
-              _isPasswordVisible ? Icons.visibility : Icons.visibility_off,
-              color: Colors.black,
-            ),
-            onPressed: () {
-              setState(() {
-                _isPasswordVisible = !_isPasswordVisible;
-              });
-            },
-          ),
+        const OrDivider(),
+        GoogleButton(onPressed: googleRegister, enabled: !_isBusy),
+        SwitchLine(
+          text: 'Already a reader?',
+          action: 'Sign in',
+          onPressed: () =>
+              Navigator.pushReplacementNamed(context, MyRoutes.signinRoute),
         ),
-      ),
+      ],
     );
   }
 }
