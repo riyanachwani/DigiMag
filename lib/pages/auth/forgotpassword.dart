@@ -1,11 +1,11 @@
-import 'package:digimag/main.dart';
 import 'package:flutter/material.dart';
+
 import 'package:digimag/utils/services/auth_service.dart';
 import 'package:digimag/utils/validators.dart';
-import 'package:provider/provider.dart';
+import 'package:digimag/widgets/auth_widgets.dart';
 
 class ForgotPasswordPage extends StatefulWidget {
-  const ForgotPasswordPage({Key? key}) : super(key: key);
+  const ForgotPasswordPage({super.key});
 
   @override
   State<ForgotPasswordPage> createState() => _ForgotPasswordPageState();
@@ -45,11 +45,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-        title: const Text(
-          "DigiMag",
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
+        title: const Text('Check your email'),
         content: Text(
           message,
           style: const TextStyle(fontSize: 16),
@@ -66,119 +62,39 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
   @override
   Widget build(BuildContext context) {
-    final themeModel = Provider.of<ThemeModel>(context);
-    return Scaffold(
-      appBar: AppBar(
-        centerTitle: true,
-        title: const Text(
-          "DigiMag",
-          style: TextStyle(fontFamily: 'RosebayRegular', fontSize: 22),
-        ),
-        actions: [
-          IconButton(
-            onPressed: () {
-              themeModel.toggleTheme(context);
-            },
-            icon: Icon(
-              !themeModel.isDark(context) ? Icons.dark_mode : Icons.light_mode,
-            ),
-          ),
-        ],
-      ),
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: !themeModel.isDark(context)
-              ? const LinearGradient(
-                  colors: [
-                    Color.fromARGB(125, 209, 191, 239),
-                    Colors.white,
-                  ],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                )
-              : const LinearGradient(
-                  colors: [
-                    Color.fromARGB(122, 118, 104, 141),
-                    Colors.black,
-                  ],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
-        ),
-        child: Center(
-          child: SingleChildScrollView(
-            child: Form(
-              key: _formKey,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 25.0),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Text(
-                      'Reset Password',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Enter your email address to receive a password reset link',
-                      style: TextStyle(fontSize: 16, color: Colors.grey),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 30),
-                    TextFormField(
-                      controller: _emailController,
-                      decoration: InputDecoration(
-                        labelText: 'Email',
-                        hintText: 'Enter your email address',
-                        prefixIcon: const Icon(Icons.email),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                      ),
-                      keyboardType: TextInputType.emailAddress,
-                      validator: Validators.email,
-                      autofillHints: const [AutofillHints.email],
-                      onFieldSubmitted: (_) => _sendReset(),
-                    ),
-                    const SizedBox(height: 20),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: !themeModel.isDark(context)
-                              ? const Color(0xFF7B4CF5)
-                              : const Color(0xFF3E275C),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          elevation: 5,
-                        ),
-                        onPressed: _isBusy ? null : _sendReset,
-                        child: _isBusy
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                    strokeWidth: 2.5, color: Colors.white),
-                              )
-                            : const Text(
-                                'Reset Password',
-                                style: TextStyle(
-                                    fontSize: 16, color: Colors.white),
-                              ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+    return AuthScaffold(
+      kicker: 'Account help',
+      title: 'Reset your password',
+      subtitle: 'Enter the email you signed up with and we\'ll send you a '
+          'link to choose a new password.',
+      children: [
+        Form(
+          key: _formKey,
+          child: TextFormField(
+            controller: _emailController,
+            validator: Validators.email,
+            keyboardType: TextInputType.emailAddress,
+            autofillHints: const [AutofillHints.email],
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _sendReset(),
+            decoration: const InputDecoration(
+              labelText: 'Email',
+              prefixIcon: Icon(Icons.mail_outline_rounded),
             ),
           ),
         ),
-      ),
+        const SizedBox(height: 24),
+        BusyButton(
+          label: 'Send reset link',
+          busy: _isBusy,
+          onPressed: _sendReset,
+        ),
+        const SizedBox(height: 12),
+        TextButton(
+          onPressed: () => Navigator.maybePop(context),
+          child: const Text('Back to sign in'),
+        ),
+      ],
     );
   }
 }
