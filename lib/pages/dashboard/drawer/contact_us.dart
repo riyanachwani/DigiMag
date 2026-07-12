@@ -1,14 +1,19 @@
 import 'dart:developer';
+
 import 'package:flutter/material.dart';
+
 import 'package:digimag/utils/services/email_service.dart';
-import 'package:digimag/utils/validators.dart';
 import 'package:digimag/utils/services/user_services.dart';
+import 'package:digimag/utils/validators.dart';
+import 'package:digimag/widgets/auth_widgets.dart';
+import 'package:digimag/widgets/masthead.dart';
+import 'package:digimag/widgets/themes.dart';
 
 class ContactUsPage extends StatefulWidget {
   const ContactUsPage({super.key});
 
   @override
-  _ContactUsPageState createState() => _ContactUsPageState();
+  State<ContactUsPage> createState() => _ContactUsPageState();
 }
 
 class _ContactUsPageState extends State<ContactUsPage> {
@@ -19,6 +24,14 @@ class _ContactUsPageState extends State<ContactUsPage> {
   final UserService _userService = UserService(); // Instance of UserService
 
   bool _isLoading = false;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _messageController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -73,97 +86,75 @@ class _ContactUsPageState extends State<ContactUsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = NewsPalette.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          "Contact Us",
-          style: TextStyle(
-            fontFamily: "RosebayRegular",
-          ),
-        ),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: const Text('Contact us')),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20.0),
-        child: Card(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          elevation: 5,
-          child: Padding(
-            padding: const EdgeInsets.all(20.0),
+        padding: const EdgeInsets.fromLTRB(22, 12, 22, 32),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
             child: Form(
               key: _formKey,
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    "Get in Touch",
+                  const Kicker('Contact us', showRule: true),
+                  const SizedBox(height: 12),
+                  Text('Get in touch',
+                      style: theme.textTheme.displaySmall
+                          ?.copyWith(fontSize: 32, height: 1.12)),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Questions, ideas or a story you think we missed? We read every message.',
                     style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
+                      fontFamily: AppFonts.serif,
+                      fontStyle: FontStyle.italic,
+                      fontSize: 16,
+                      height: 1.5,
+                      color: palette.muted,
                     ),
-                    textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 24),
                   TextFormField(
                     controller: _nameController,
-                    decoration: InputDecoration(
-                      labelText: 'Your Name',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
                     validator: Validators.name,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      labelText: 'Your name',
+                      prefixIcon: Icon(Icons.person_outline_rounded),
+                    ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 14),
                   TextFormField(
                     controller: _emailController,
-                    decoration: InputDecoration(
-                      labelText: 'Your Email',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
                     validator: Validators.email,
                     keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      labelText: 'Your email',
+                      prefixIcon: Icon(Icons.mail_outline_rounded),
+                    ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 14),
                   TextFormField(
                     controller: _messageController,
-                    maxLines: 5,
-                    decoration: InputDecoration(
-                      labelText: 'Your Message',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
                     validator: (value) => Validators.message(value),
+                    minLines: 5,
+                    maxLines: 8,
                     maxLength: 1000,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      labelText: 'Your message',
+                      alignLabelWithHint: true,
+                    ),
                   ),
-                  const SizedBox(height: 20),
-                  _isLoading
-                      ? const Center(child: CircularProgressIndicator())
-                      : SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 15),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              backgroundColor: Colors.purple,
-                            ),
-                            onPressed: _sendEmail,
-                            child: const Text(
-                              'Send Message',
-                              style: TextStyle(
-                                fontSize: 18,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
+                  const SizedBox(height: 16),
+                  BusyButton(
+                    label: 'Send message',
+                    busy: _isLoading,
+                    onPressed: _sendEmail,
+                  ),
                 ],
               ),
             ),
