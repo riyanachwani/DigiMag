@@ -70,15 +70,6 @@ flutter:
     - assets/images/
 
   fonts:
-    - family: RosebayRegular
-      fonts:
-        - asset: assets/fonts/RosebayRegular.otf
-    - family: ArbutusSlab
-      fonts:
-        - asset: assets/fonts/ArbutusSlabRegular.ttf
-    - family: Aller
-      fonts:
-        - asset: assets/fonts/Aller_Rg.ttf
     # Masthead and display type.
     - family: Gloock
       fonts:
