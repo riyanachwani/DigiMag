@@ -61,10 +61,10 @@ class MyApp extends StatelessWidget {
               MyRoutes.landingRoute: (context) => const LandingPage(),
               MyRoutes.forgotpasswordRoute: (context) =>
                   const ForgotPasswordPage(),
-              MyRoutes.homeRoute: (context) => HomePage(),
+              MyRoutes.homeRoute: (context) => const HomePage(),
               MyRoutes.searchRoute: (context) => const SearchPage(),
               MyRoutes.categoriesRoute: (context) => const CategoriesPage(),
-              MyRoutes.bookmarksRoute: (context) => BookmarksPage(),
+              MyRoutes.bookmarksRoute: (context) => const BookmarksPage(),
               MyRoutes.contactRoute: (context) => const ContactUsPage(),
               MyRoutes.feedbackRoute: (context) => const FeedbackPage(),
               MyRoutes.aboutRoute: (context) => const AboutUsPage(),

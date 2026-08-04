@@ -120,9 +120,9 @@ class _DrawerPageState extends State<DrawerPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-              child: const Masthead(size: 30),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 24, 24, 0),
+              child: Masthead(size: 30),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 4, 24, 20),

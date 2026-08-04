@@ -19,7 +19,7 @@ class LandingPage extends StatelessWidget {
     final wide = !Responsive.isMobile(context);
 
     final cover = _FrontPage(wide: wide);
-    final actions = const _Actions();
+    const actions = _Actions();
 
     return Scaffold(
       appBar: AppBar(
