@@ -42,7 +42,7 @@ class LandingPage extends StatelessWidget {
                     children: [
                       Expanded(flex: 3, child: cover),
                       const SizedBox(width: 48),
-                      Expanded(flex: 2, child: actions),
+                      const Expanded(flex: 2, child: actions),
                     ],
                   ),
                 ),
@@ -125,7 +125,7 @@ class _FrontPage extends StatelessWidget {
             children: [
               Expanded(
                 child: _Column(
-                  kicker: 'Your sections',
+                  kicker: 'Sections',
                   text: 'World, tech, sport, culture and dozens more.',
                 ),
               ),
