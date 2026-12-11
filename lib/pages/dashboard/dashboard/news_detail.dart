@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:digimag/utils/services/api_services.dart';
 import 'package:digimag/utils/services/user_services.dart';
+import 'package:digimag/utils/providers/bookmark_provider.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class NewsDetailPage extends StatefulWidget {
@@ -14,42 +16,60 @@ class NewsDetailPage extends StatefulWidget {
 
 class _NewsDetailPageState extends State<NewsDetailPage> {
   final UserService _userService = UserService();
-  bool _isBookmarked = false; // 🛠 Track if article is bookmarked
+  bool _isBookmarked = false;
 
   @override
   void initState() {
     super.initState();
-    _checkIfBookmarked(); // 🛠 Check bookmark status on page load
+    _checkIfBookmarked();
   }
 
   /// 🛠 **Check if article is already bookmarked**
   Future<void> _checkIfBookmarked() async {
-    final bookmarks = await _userService.getBookmarks();
+    final isBookmarked =
+        await _userService.checkIfBookmarked(widget.article.title);
     setState(() {
-      _isBookmarked = bookmarks
-          .any((bookmark) => bookmark['title'] == widget.article.title);
+      _isBookmarked = isBookmarked;
     });
   }
 
-  /// 🛠 **Toggle bookmark status**
+  /// 🛠 **Toggle bookmark status with Provider notification**
   Future<void> _toggleBookmark() async {
+    final bookmarkProvider =
+        Provider.of<BookmarkProvider>(context, listen: false);
+
     if (_isBookmarked) {
-      // Remove bookmark
+      // Remove bookmark from Firebase
       final bookmarks = await _userService.getBookmarks();
       final bookmark =
           bookmarks.firstWhere((b) => b['title'] == widget.article.title);
       await _userService.removeBookmark(bookmark['id']);
+
+      // Remove bookmark from Provider
+      bookmarkProvider.removeBookmark(bookmark['id']);
     } else {
-      // Add bookmark
+      // Add bookmark to Firebase
       await _userService.addBookmark({
         'title': widget.article.title,
         'description': widget.article.description,
         'image': widget.article.image,
         'url': widget.article.url,
         'publishedDate': widget.article.publishedDate,
+        'category': widget.article.category,
+      });
+
+      // Add bookmark to Provider
+      bookmarkProvider.addBookmark({
+        'title': widget.article.title,
+        'description': widget.article.description,
+        'image': widget.article.image,
+        'url': widget.article.url,
+        'publishedDate': widget.article.publishedDate,
+        'category': widget.article.category,
       });
     }
-    _checkIfBookmarked(); // 🛠 Refresh bookmark status
+
+    _checkIfBookmarked(); // Refresh bookmark status
   }
 
   /// 🛠 **Launch article URL**

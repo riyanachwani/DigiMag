@@ -33,6 +33,8 @@ class _BookmarksPageState extends State<BookmarksPage> {
       url: articleData['url'] ?? '',
       image: articleData['image'] ?? '',
       publishedDate: articleData['publishedDate'] ?? '',
+      category: articleData['category'] ?? 'General',
+      categoryforHome: articleData['categoryforHome'] ?? '',
     );
   }
 

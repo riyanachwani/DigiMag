@@ -68,37 +68,60 @@ class ApiService {
     }
   }
 
-  Future<List<Article>> getArticlesByCategories(List<String> categories) async {
-    List<Article> allArticles = [];
+  Future<Map<String, String>> getSectionIds() async {
+    final url = '$_baseUrl/sections?api-key=$_apiKey';
+    final response = await http.get(Uri.parse(url));
 
-    for (String category in categories) {
-      final url =
-          '$_baseUrl/search?section=$category&show-fields=headline,thumbnail,trailText&api-key=$_apiKey';
-      log("🌐 Fetching articles for category: $category");
-      log("🔗 API URL: $url");
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      final List sections = data['response']['results'];
 
-      final response = await http.get(Uri.parse(url));
+      // Create a map with section names and their corresponding section IDs
+      Map<String, String> sectionIds = {};
+      for (var section in sections) {
+        sectionIds[section['id']] =
+            section['webTitle']; // Mapping section ID to section name
+      }
+      log("✅ Sections fetched: ${sectionIds.keys}");
+      return sectionIds;
+    } else {
+      throw Exception('❌ Failed to load sections');
+    }
+  }
 
-      log("HTTP Status Code for $category: ${response.statusCode}");
+// Modify getArticlesByCategories to accept a list of sectionIds and fetch articles for each one.
+Future<List<Article>> getArticlesByCategories(List<String> sectionIds) async {
+  List<Article> allArticles = [];
+  
+  for (var sectionId in sectionIds) {
+    final url =
+        '$_baseUrl/search?section=$sectionId&show-fields=headline,thumbnail,trailText&api-key=$_apiKey';
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        final List articlesJson = data['response']['results'];
-        if (articlesJson.isEmpty) {
-          log("⚠️ No articles found for category: $category");
-        }
+    log("🌐 Fetching articles for section ID: $sectionId");
+    log("🔗 API URL: $url");
+
+    final response = await http.get(Uri.parse(url));
+
+    log("HTTP Status Code for section ID $sectionId: ${response.statusCode}");
+
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      final List articlesJson = data['response']['results'];
+
+      if (articlesJson.isNotEmpty) {
         final articles =
             articlesJson.map((json) => Article.fromJson(json)).toList();
-        allArticles.addAll(articles); // Merge articles into one list
+        log("✅ Found ${articles.length} articles for section ID: $sectionId");
+        allArticles.addAll(articles);  // Add the fetched articles to the list
       } else {
-        log("❌ Failed to load articles for category: $category");
-        log("Response Body: ${response.body}"); // Print error response
+        log("⚠️ No articles found for section ID: $sectionId");
       }
+    } else {
+      log("❌ Failed to load articles for section ID: $sectionId");
     }
-
-    log("✅ Total articles fetched: ${allArticles.length}");
-    return allArticles;
   }
+  return allArticles;
+}
 
   // Search articles by query
   Future<List<Article>> searchArticles(String query) async {
@@ -127,6 +150,8 @@ class Article {
   final String url;
   final String? image;
   final String publishedDate;
+  final String category; // This is the section name
+  final String categoryforHome; // This is the ID used for home categories
 
   Article({
     required this.id,
@@ -134,17 +159,23 @@ class Article {
     required this.description,
     required this.url,
     this.image,
-    required this.publishedDate, // ✅ Initialize publishedDate
+    required this.publishedDate,
+    required this.category,
+    required this.categoryforHome,
   });
 
   factory Article.fromJson(Map<String, dynamic> json) {
     return Article(
-      id: json['id'],
-      title: json['fields']['headline'] ?? "No Title",
-      description: json['fields']['trailText'] ?? "No Description",
-      url: json['webUrl'], // ✅ Correct URL usage
-      image: json['fields']['thumbnail'] ?? "", // ✅ Handle null images
-      publishedDate: json['webPublicationDate'] ?? "",
+      id: json['id'] ?? '', // Ensure there's a fallback if 'id' is null
+      title: json['fields']['headline'] ?? "No Title", // Handle null titles
+      description: json['fields']['trailText'] ??
+          "No Description", // Handle missing descriptions
+      url: json['webUrl'] ?? '', // Ensure URL is available
+      image: json['fields']['thumbnail'] ?? "", // Handle null images
+      publishedDate: json['webPublicationDate'] ?? "", // Handle missing date
+      category: json['sectionName'] ??
+          'General', // Use a default value for 'category'
+      categoryforHome: json['sectionId'] ?? '', // Handle category for home
     );
   }
 }

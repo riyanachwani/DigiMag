@@ -1,8 +1,9 @@
 import 'dart:developer';
 
+import 'package:digimag/main.dart';
+import 'package:digimag/utils/services/user_services.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:digimag/main.dart';
 import 'package:digimag/utils/services/api_services.dart';
 import 'package:digimag/utils/providers/category_provider.dart';
 
@@ -60,8 +61,6 @@ class _CategoriesPageState extends State<CategoriesPage> {
         Provider.of<CategoryProvider>(context, listen: false);
     setState(() {
       _likedCategories = categoryProvider.likedCategories.toList();
-
-      // Capitalize the first letter and lowercase the rest for consistency
       _unlikedCategories = _availableCategories
           .where((category) =>
               !categoryProvider.likedCategories.contains(category))
@@ -74,8 +73,19 @@ class _CategoriesPageState extends State<CategoriesPage> {
   Future<void> _toggleFavoriteCategory(String category) async {
     final categoryProvider =
         Provider.of<CategoryProvider>(context, listen: false);
+
+    // Toggle the category in the provider
     await categoryProvider.toggleCategory(category);
-    _updateCategoryLists(); // Update lists immediately after toggling
+
+    // Sync the change to Firebase (UserService handles adding/removing)
+    if (categoryProvider.likedCategories.contains(category)) {
+      await UserService().addFavoriteCategory(category); // Add to Firebase
+    } else {
+      await UserService()
+          .removeFavoriteCategory(category); // Remove from Firebase
+    }
+
+    _updateCategoryLists(); // Update the lists immediately after toggling
   }
 
   @override
